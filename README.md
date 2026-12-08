@@ -36,6 +36,7 @@ Measured on **AMD Ryzen 7 7800X3D (96 MiB L3, `SMT=Off`, `THP=always`) + NVIDIA 
 | Workload | Setup | Result | What It Means in Practice |
 | :--- | :--- | :--- | :--- |
 | **35B MoE (`Qwen3.8-35B-A3B`)** | `vcache-run -c 2-7` + `--moe-cache-mib 4096` + `--moe-cache-cpu-share 0.8` | **`89.5 tok/s`** (`+17.3%` vs `share=0.0`, `679.5 tok/s` `pp713`) | Smooth 35B MoE on 8 GB VRAM while desktop stays responsive |
+| **35B Lazy MoE (`Qwen4-35B-A3B` `IQ4_XS`)** | `vcache-run -c 2-7` + `GGML_MOE_NTA=1` + lazy NVMe `mmap` (`b13068`) | **`48.02 tok/s`** `tg64` (**`+19.0%`**), **`257.10 tok/s`** `pp128` (**`+13.6%`**) | `31.27 GiB` model runs in `2.85 GB` VRAM + `3.69 GiB` RSS without RAM/swap spill |
 | **26B MoE (`Gemma 4 26B.A4B`)** | `6C (2-7)` + `--moe-cache-mib 3072` + `q8_0 KV` | **`40.5 tok/s`**, **50% less KV VRAM** | Fits `c=8192` context with ~0% speed penalty vs FP16 KV |
 | **Code Editing (`Qwen3.5-9B`)** | `--spec-type ngram-map-k4v,ngram-mod` (`0 MiB` extra VRAM) | **`80.9 tok/s`** (`1.19x` refactor) up to **`701.9 tok/s`** (`10.80x` warm) | Faster code generation and refactoring for free |
 | **Local Vector RAG (1M vectors)** | 8-thread AVX-512 `VPOPCNTDQ` (`61 MiB` in L3) | **`162.8 µs`** (**`6,144 QPS`**, `366 GB/s`) | Sub-millisecond retrieval with zero GPU usage |
@@ -92,6 +93,10 @@ Measured via `llama-bench -ngl 99 -ot "\.ffn_.*_exps\.=CPU" -p 128 -n 64 -r 3` u
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | **Gemma 4 26B.A4B MXFP4 MoE** (`15.40 GiB`) | `38.18 ± 0.23 t/s` | **`40.54 ± 0.21 t/s`** | `38.69 ± 1.26 t/s` | `37.11 ± 1.33 t/s` | **+6.2%** (`pp128`: **+9.2%**) |
 | **Qwen 3.8 35B.A3B Q3_K_M** (`16.44 GiB`) | `59.45 ± 0.73 t/s` | **`64.97 ± 0.76 t/s`** | `63.14 ± 1.80 t/s` | `62.77 ± 2.92 t/s` | **+9.3%** (`pp128`: **+4.5%**) |
+
+**Lazy NVMe `mmap` + `GGML_MOE_NTA=1` (`Qwen4-35B-A3B-Heretic-IQ4_XS`, `31.27 GiB`, `b13068`, `6C 2-7`):**
+- `pp128`: `226.33` → **`257.10 tok/s`** (**`+13.6%`**) | `tg64`: `40.34` → **`48.02 tok/s`** (**`+19.0%`**)
+- Memory footprint with `--load-mode auto` (`lazy_ranges` excluded from `MADV_HUGEPAGE`): **`2.85 GiB` VRAM**, **`3.69 GiB` RSS** (zero swap thrashing on 30 GiB RAM).
 
 **VRAM Hot-Expert Cache (`--moe-cache-mib`) on 8 GB RTX 3070 (`6C 2-7`):**
 
