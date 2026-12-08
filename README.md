@@ -3,6 +3,10 @@
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![CPU: AMD Ryzen 7 7800X3D](https://img.shields.io/badge/CPU-Ryzen%207%207800X3D%20(96MB%20L3)-orange.svg)](#architecture--memory-split)
 [![GPU: RTX 3070 8GB](https://img.shields.io/badge/GPU-RTX%203070%208GB-green.svg)](#real-world-results)
+[![llama.cpp: b13068+](https://img.shields.io/badge/llama.cpp-b13068%2B-informational.svg)](#quickstart)
+[![35B MoE: 89.5 tok/s](https://img.shields.io/badge/35B%20MoE-89.5%20tok%2Fs-38bdf8.svg)](#real-world-results)
+[![Qwen4 Lazy NVMe: 48.0 tok/s](https://img.shields.io/badge/Qwen4%20Lazy%20NVMe-48.0%20tok%2Fs-f59e0b.svg)](#real-world-results)
+[![1M / 10M RAG: 163 / 296 µs](https://img.shields.io/badge/1M%20%2F%2010M%20RAG-163%20%2F%20296%20%C2%B5s-a78bfa.svg)](#real-world-results)
 
 ## TL;DR
 
