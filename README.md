@@ -16,7 +16,7 @@ If you run local LLMs on an **8 GB VRAM GPU** paired with an **AMD Ryzen X3D CPU
 > **Do not throw all 8 cores at DDR5-spilling MoE experts.** On a single-CCD 7800X3D, dual-channel DDR5-6000 saturates before 8 cores. Pinning inference to **6 cores (`2-7`)** via `vcache-run` leaves cores `0-1` for your desktop/OS and beats 8-core runs in both throughput (`+6.2%` to `+9.3%` over 4C) and tail jitter.
 
 > [!TIP]
-> **Core pinning alone does not partition the 96 MiB L3.** Consumer Ryzen CPUs have no hardware PQoS/CAT cache partitioning, so background streaming writes on cores `4-7` still evict L3 lines used by cores `0-3`. Using non-temporal hints (`_MM_HINT_NTA` / `_mm_stream_si64`, `GGML_MOE_NTA=1`) prevents L3 pollution and boosts `Qwen3.8-35B-A3B` prompt processing by **`+22.2%`**.
+> **Core pinning alone does not partition the 96 MiB L3.** Consumer Ryzen CPUs have no hardware PQoS/CAT cache partitioning, so in a 4+4 split (`contention_benchmark.py`), background streaming writes on cores `4-7` still evict L3 lines used by cores `0-3`. Using non-temporal hints (`_MM_HINT_NTA` / `_mm_stream_si64`, `GGML_MOE_NTA=1`) prevents L3 pollution and boosts `Qwen3.8-35B-A3B` prompt processing by **`+22.2%`**.
 
 ## Architecture & Memory Split
 
@@ -40,7 +40,7 @@ Measured on **AMD Ryzen 7 7800X3D (96 MiB L3, `SMT=Off`, `THP=always`) + NVIDIA 
 | Workload | Setup | Result | What It Means in Practice |
 | :--- | :--- | :--- | :--- |
 | **35B MoE (`Qwen3.8-35B-A3B`)** | `vcache-run -c 2-7` + `--moe-cache-mib 4096` + `--moe-cache-cpu-share 0.8` | **`89.5 tok/s`** (`+17.3%` vs `share=0.0`, `679.5 tok/s` `pp713`) | Smooth 35B MoE on 8 GB VRAM while desktop stays responsive |
-| **35B Lazy MoE (`Qwen4-35B-A3B` `IQ4_XS`)** | `vcache-run -c 2-7` + `GGML_MOE_NTA=1` + lazy NVMe `mmap` (`b13068`) | **`48.02 tok/s`** `tg64` (**`+19.0%`**), **`257.10 tok/s`** `pp128` (**`+13.6%`**) | `31.27 GiB` model runs in `2.85 GB` VRAM + `3.69 GiB` RSS without RAM/swap spill |
+| **35B Lazy MoE (`Qwen4-35B-A3B` `IQ4_XS`)** | `vcache-run -c 2-7` + `GGML_MOE_NTA=1` + lazy NVMe `mmap` (`b13068`) | **`48.02 tok/s`** `tg64` (**`+19.0%`**), **`257.10 tok/s`** `pp128` (**`+13.6%`**) | `31.27 GiB` model runs in `2.85 GB` VRAM + `3.69 GiB` RSS (vs `51.1 tok/s` at `6.77 GB` VRAM with `-ncmoe 30`) |
 | **26B MoE (`Gemma 4 26B.A4B`)** | `6C (2-7)` + `--moe-cache-mib 3072` + `q8_0 KV` | **`40.5 tok/s`**, **50% less KV VRAM** | Fits `c=8192` context with ~0% speed penalty vs FP16 KV |
 | **Code Editing (`Qwen3.5-9B`)** | `--spec-type ngram-map-k4v,ngram-mod` (`0 MiB` extra VRAM) | **`80.9 tok/s`** (`1.19x` refactor) up to **`701.9 tok/s`** (`10.80x` warm) | Faster code generation and refactoring for free |
 | **Local Vector RAG (1M vectors)** | 8-thread AVX-512 `VPOPCNTDQ` (`61 MiB` in L3) | **`162.8 µs`** (**`6,144 QPS`**, `366 GB/s`) | Sub-millisecond retrieval with zero GPU usage |

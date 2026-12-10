@@ -10,7 +10,7 @@
 
   <meta property="og:type" content="website">
   <meta property="og:title" content="zen-vcache-ai — Practical 3D V-Cache Acceleration for Local AI">
-  <meta property="og:description" content="Push 35B MoE models to 76.3 tok/s on 8 GB VRAM, accelerate GPU code editing 1.2x–10.8x, run 1M-vector RAG in 162.8 µs, and scale 10M-vector RAG to 296.4 µs.">
+  <meta property="og:description" content="Push 35B MoE models to 89.5 tok/s on 8 GB VRAM (48.0 tok/s lazy NVMe), accelerate GPU code editing 1.2x–10.8x, run 1M-vector RAG in 162.8 µs, and scale 10M-vector RAG to 296.4 µs.">
   <meta property="og:url" content="https://simonezpx3.github.io/zen-vcache-ai/">
 
   <script type="application/ld+json">
@@ -106,8 +106,13 @@
         <tbody>
           <tr>
             <td><strong>35B MoE (Qwen3.8-35B-A3B)</strong></td>
-            <td><code>vcache-run -c 2-7</code> + <code>--moe-cache-mib 4608</code> + <code>GGML_MOE_NTA=1</code></td>
-            <td class="metric">76.3 tok/s (+25.5% gen)</td>
+            <td><code>vcache-run -c 2-7</code> + <code>--moe-cache-mib 4096</code> + <code>--moe-cache-cpu-share 0.8</code></td>
+            <td class="metric">89.5 tok/s (+17.3% vs share=0.0, 679.5 tok/s pp713)</td>
+          </tr>
+          <tr>
+            <td><strong>35B Lazy MoE (Qwen4-35B-A3B IQ4_XS)</strong></td>
+            <td><code>vcache-run -c 2-7</code> + <code>GGML_MOE_NTA=1</code> + lazy NVMe <code>mmap</code> (<code>b13068</code>)</td>
+            <td class="metric">48.02 tok/s tg64 (+19.0%), 2.85 GiB VRAM / 3.69 GiB RSS</td>
           </tr>
           <tr>
             <td><strong>26B MoE (Gemma 4 26B.A4B)</strong></td>
@@ -138,7 +143,7 @@
       <pre><code>git clone https://github.com/simonezpx3/zen-vcache-ai.git
 cd zen-vcache-ai
 make -C kernels
-GGML_MOE_NTA=1 ./bin/vcache-run --profile rag -- llama-server -m model.gguf -ngl 99 -cmoe --moe-cache-mib 4096 -t 6
+GGML_MOE_NTA=1 ./bin/vcache-run --profile rag -- llama-server -m model.gguf -ngl 99 -cmoe --moe-cache-mib 4096 --moe-cache-cpu-share 0.8 -t 6
 ./bin/vcache-run --profile rag -- python3 benchmarks/bench_l3_rabitq_10m.py --full-10m --json-out results/l3_rabitq_10m.json</code></pre>
     </section>
 
