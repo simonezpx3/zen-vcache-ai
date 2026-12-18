@@ -16,7 +16,7 @@ If you run local LLMs on an **8 GB VRAM GPU** paired with an **AMD Ryzen X3D CPU
 > **Do not throw all 8 cores at DDR5-spilling MoE experts.** On a single-CCD 7800X3D, dual-channel DDR5-6000 saturates before 8 cores. Pinning inference to **6 cores (`2-7`)** via `vcache-run` leaves cores `0-1` for your desktop/OS and beats 8-core runs in both throughput (`+6.2%` to `+9.3%` over 4C) and tail jitter.
 
 > [!TIP]
-> **Core pinning alone does not partition the 96 MiB L3.** Consumer Ryzen CPUs have no hardware PQoS/CAT cache partitioning, so in a 4+4 split (`contention_benchmark.py`), background streaming writes on cores `4-7` still evict L3 lines used by cores `0-3`. Using non-temporal hints (`_MM_HINT_NTA` / `_mm_stream_si64`, `GGML_MOE_NTA=1`) prevents L3 pollution and boosts `Qwen3.8-35B-A3B` prompt processing by **`+22.2%`**.
+> **Core pinning alone does not partition the 96 MiB L3.** Consumer Ryzen CPUs have no hardware PQoS/CAT cache partitioning, so in a 4+4 split (`contention_benchmark.py`), background streaming writes on cores `4-7` still evict L3 lines used by cores `0-3`. Non-temporal hints (`_MM_HINT_NTA` / `_mm_stream_si64`, `GGML_MOE_NTA=1`) prevent L3 pollution under contention (e.g., `+22.2%` on `Qwen3.8-35B-A3B` prompt processing), but on `b13068-zen v2 (86da440)` you should A/B test `0/0` vs `1/5` per model (`qwen4-heretic`, `moe36-mtp`, and `inkling2-mini` run faster with `0/0`).
 
 ## Architecture & Memory Split
 
@@ -30,12 +30,12 @@ flowchart LR
     GPU <-->|"PCIe 4.0 x16"| DDR5
     GPU <-->|"Zero-VRAM Drafting"| CPU
     CPU <-->|"11 ns Hot Cache"| L3
-    DDR5 -.->|"GGML_MOE_NTA=1 (Bypasses L3)"| CPU
+    DDR5 -.->|"Per-model NTA (0/0 vs 1/5)"| CPU
 ```
 
 ## Real-World Results
 
-Measured on **AMD Ryzen 7 7800X3D (96 MiB L3, `SMT=Off`, `THP=always`) + NVIDIA RTX 3070 8 GB** on Arch Linux:
+Measured on **AMD Ryzen 7 7800X3D (96 MiB L3, `SMT=Off`, `THP=always` baseline / `madvise` on `7.3.8-omarchy`) + NVIDIA RTX 3070 8 GB** on Arch Linux:
 
 | Workload | Setup | Result | What It Means in Practice |
 | :--- | :--- | :--- | :--- |
@@ -59,9 +59,9 @@ Measured on **AMD Ryzen 7 7800X3D (96 MiB L3, `SMT=Off`, `THP=always`) + NVIDIA 
 
 ### Single-CCD vs. Dual-CCD X3D & Non-X3D CPUs
 
-- **Single-CCD X3D (`7800X3D`, `9800X3D`):** All 8 cores share the single `96 MiB` L3. Pinning inference to `6` cores (`vcache-run -c 2-7`) reserves cores `0-1` for the desktop/compositor while still saturating dual-channel DDR5, and `GGML_MOE_NTA=1` keeps cold MoE streaming from polluting L3.
+- **Single-CCD X3D (`7800X3D`, `9800X3D`):** All 8 cores share the single `96 MiB` L3. Pinning inference to `6` cores (`vcache-run -c 2-7`) reserves cores `0-1` for the desktop/compositor while still saturating dual-channel DDR5. On `b13068-zen v2 (86da440)`, A/B test `GGML_MOE_NTA`/`GGML_MOE_THREADS` per model (`0/0` vs `1/5`).
 - **Dual-CCD X3D (`7900X3D`, `7950X3D`, `9900X3D`, `9950X3D` — untested on hardware):** Only **CCD0** has the `96 MiB` 3D V-Cache (CCD1 has `32 MiB` L3). Pinning inference strictly to CCD0 (`vcache-run -c 0-5` on 6-core CCD0 chips like `7900X3D`/`9900X3D`, or `-c 0-7` / `-c 2-7` on 8-core CCD0 chips like `7950X3D`/`9950X3D`, while leaving OS/background tasks on CCD1) avoids cross-CCD Infinity Fabric penalties. Do not span cold MoE spillover across both CCDs—desktop Ryzen still shares a single dual-channel DDR5 controller.
-- **Non-X3D CPUs (`32 MiB` L3):** A `61 MiB` 1M-vector index will not fit in L3 and falls back to DDR5 speeds, though `GGML_MOE_NTA=1` and channel-aware thread pinning still help prevent L3 thrashing and DDR5 saturation.
+- **Non-X3D CPUs (`32 MiB` L3):** A `61 MiB` 1M-vector index will not fit in L3 and falls back to DDR5 speeds, though channel-aware thread pinning and non-temporal hints still help prevent L3 thrashing and DDR5 saturation.
 
 ## Quickstart
 
@@ -78,8 +78,8 @@ PYTHONPATH=src python3 -m vcache.topology
 git -C /path/to/llama.cpp apply "$(pwd)/patches/v1.0.0/ggml-moe-nta.patch"
 git -C /path/to/llama.cpp apply "$(pwd)/patches/v1.0.0/ggml-mmap-thp.patch"
 
-# 4. Run hybrid MoE or 10M RAG pinned to 6 cores (2-7) with jemalloc + THP
-GGML_MOE_NTA=1 ./bin/vcache-run --profile rag -- llama-server -m model.gguf -ngl 99 -cmoe --moe-cache-mib 4096 --moe-cache-cpu-share 0.8 -t 6
+# 4. Run hybrid MoE or 10M RAG pinned to 6 cores (2-7) with jemalloc + THP (A/B test GGML_MOE_NTA=0 vs 1 per model)
+GGML_MOE_NTA=0 GGML_MOE_THREADS=0 ./bin/vcache-run --profile rag -- llama-server -m model.gguf -ngl 99 -cmoe --moe-cache-mib 4096 --moe-cache-cpu-share 0.8 -t 6
 ./bin/vcache-run --profile rag -- python3 benchmarks/bench_l3_rabitq_10m.py --full-10m --json-out results/l3_rabitq_10m.json
 
 # 5. Reproduce the full C/Python benchmark suite (with pre-flight, Zen 4 PMU, and E2E)
@@ -101,6 +101,23 @@ Measured via `llama-bench -ngl 99 -ot "\.ffn_.*_exps\.=CPU" -p 128 -n 64 -r 3` u
 **Lazy NVMe `mmap` + `GGML_MOE_NTA=1` (`Qwen4-35B-A3B-Heretic-IQ4_XS`, `31.27 GiB`, `b13068`, `6C 2-7`):**
 - `pp128`: `226.33` → **`257.10 tok/s`** (**`+13.6%`**) | `tg64`: `40.34` → **`48.02 tok/s`** (**`+19.0%`**)
 - Memory footprint with `--load-mode auto` (`lazy_ranges` excluded from `MADV_HUGEPAGE`): **`2.85 GiB` VRAM**, **`3.69 GiB` RSS** (zero swap thrashing on 30 GiB RAM).
+
+**`b13068-zen v2 (86da440)` Per-Model A/B (`GGML_MOE_NTA`/`GGML_MOE_THREADS` `1/5` vs `0/0`, no `ngram-mod`, median of 3 runs, `linux-omarchy 7.3.8-1`):**
+
+| Model | Class | `1/5` decode | `0/0` decode | Delta (`0/0` vs `1/5`) | `FilePmdMapped` | Best |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| **`qwen4-heretic`** | MoE | `46.37 t/s` | **`47.75 t/s`** | **`+2.98%`** *(+8.2% vs v1 `44.13`)* | `0 kB` | **`0/0`** |
+| **`moe36-mtp`** | MoE+MTP | `72.01 t/s` | **`75.44 t/s`** | **`+4.76%`** | `0 kB` | **`0/0`** |
+| **`inkling2-mini`** | MoE partial | `19.34 t/s` | **`20.36 t/s`** | **`+5.27%`** | `0 kB` | **`0/0`** |
+| `moe35` | MoE | **`64.32 t/s`** | `64.23 t/s` | `-0.14%` | `0 kB` | `1/5` |
+| `qwen4-ud` | MoE | **`32.95 t/s`** | `32.64 t/s` | `-0.94%` | `0 kB` | `1/5` |
+| `thinkingcap` | MoE | **`39.99 t/s`** | `39.87 t/s` | `-0.30%` | `0 kB` | `1/5` |
+| `qwen3.5-uncensored` | Dense | **`41.53 t/s`** | `41.30 t/s` | `-0.55%` | `0 kB` | `1/5` |
+| `heretic-v4` | Dense | `70.49 t/s` | `70.49 t/s` | `0.00%` | `0 kB` | `tie` |
+| `qwen4b` | Dense | **`118.76 t/s`** | `118.75 t/s` | `-0.01%` | `0 kB` | `1/5` |
+| `dr-tulu4b` | Dense | **`112.42 t/s`** | `112.39 t/s` | `-0.03%` | `0 kB` | `1/5` |
+
+> **THP nuance (`AnonHugePages` vs `FilePmdMapped`):** On `btrfs` without `CONFIG_READ_ONLY_THP_FOR_FS=y`, file-backed GGUF `mmap` weights report `FilePmdMapped: 0 kB` regardless of `MADV_HUGEPAGE` (it acts as a harmless no-op hint). Transparent HugePages still back **anonymous** allocations (`AnonHugePages`: ~500–630 MiB for heap/compute buffers and `l3_vector_kernel` indexes).
 
 **VRAM Hot-Expert Cache (`--moe-cache-mib`) on 8 GB RTX 3070 (`6C 2-7`):**
 
