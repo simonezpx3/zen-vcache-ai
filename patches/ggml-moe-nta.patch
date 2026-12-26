@@ -42,7 +42,7 @@ index a76af8487..de4f55a34 100644
  static void ggml_compute_forward_mul_mat_id(
          const struct ggml_compute_params * params,
                struct ggml_tensor * dst) {
-@@ -1680,14 +1696,34 @@ static void ggml_compute_forward_mul_mat_id(
+@@ -1680,14 +1696,37 @@ static void ggml_compute_forward_mul_mat_id(
          }
      }
  

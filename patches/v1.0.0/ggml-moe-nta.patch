@@ -32,7 +32,7 @@ index 56943f0..13a7c80 100644
  // apply the scale of as (src[3]) carried by ggml_mul_mat_id_ext: per-tensor [1],
  // per-expert [n_expert] or per-channel-per-expert [n_out, n_expert], indexed via ids
  static void ggml_compute_forward_mul_mat_id_scale(
-@@ -1811,14 +1827,31 @@ static void ggml_compute_forward_mul_mat_id(
+@@ -1811,14 +1827,33 @@ static void ggml_compute_forward_mul_mat_id(
          }
      }
  
