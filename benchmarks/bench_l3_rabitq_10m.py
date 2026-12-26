@@ -20,7 +20,7 @@ SRC_DIR = ROOT / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from vcache.vector import TwoTierIVFRaBitQIndex, read_anon_hugepages_kb  # noqa: E402
+from vcache.vector import TwoTierIVFRaBitQIndex, read_anon_hugepages_kb
 
 PMU_EVENTS = [
     "ls_dmnd_fills_from_sys.dram_io_near",
@@ -62,7 +62,7 @@ def _start_perf(pid: int) -> subprocess.Popen | None:
         if proc.poll() is not None:
             return None
         return proc
-    except Exception:
+    except (OSError, subprocess.SubprocessError):
         return None
 
 

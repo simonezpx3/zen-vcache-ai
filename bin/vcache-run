@@ -6,7 +6,7 @@
 set -euo pipefail
 
 PROG_NAME="vcache-run"
-VERSION="1.0.0"
+VERSION="2.1.0"
 
 # Defaults
 DEFAULT_PROFILE="db"

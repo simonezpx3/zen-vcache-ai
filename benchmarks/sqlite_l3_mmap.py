@@ -144,9 +144,10 @@ def main():
             )
 
         if args.mode == "both":
-            speedup = (elapsed_base - elapsed_mmap) / elapsed_base * 100
+            delta_pct = (elapsed_mmap - elapsed_base) / elapsed_base * 100
+            direction = "faster" if delta_pct < 0 else "slower"
             print(
-                f"[+] Performance delta:        {speedup:+.1f}% execution time reduction"
+                f"[+] Performance delta:        {abs(delta_pct):.1f}% {direction} (mmap vs standard I/O)"
             )
     finally:
         if os.path.exists(db_path):

@@ -1,5 +1,6 @@
-[*] Building benchmark SQLite database at /tmp/vcache_bench_2cktre8t/bench.db (40000 rows)...
+# Meta: date=2026-12-26T19:04:14+01:00 kernel=7.3.10-6-omarchy cpus=8 smt=0 thp=always [madvise] never git=f7b239d
+[*] Building benchmark SQLite database at /tmp/vcache_bench_au21ft3_/bench.db (40000 rows)...
 [*] Database created: 17.52 MB
-[+] Baseline (Standard I/O): 8163.36 ms (61.2 QPS, 5000 hits)
-[+] L3 Zero-Copy MMAP:       9062.13 ms (55.2 QPS, 5000 hits)
-[+] Performance delta:        -11.0% execution time reduction
+[+] Baseline (Standard I/O): 8175.80 ms (61.2 QPS, 5000 hits)
+[+] L3 Zero-Copy MMAP:       9213.99 ms (54.3 QPS, 5000 hits)
+[+] Performance delta:        12.7% slower (mmap vs standard I/O)

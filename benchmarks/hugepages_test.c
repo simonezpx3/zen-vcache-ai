@@ -15,21 +15,40 @@ static uint64_t get_time_ns(void) {
     return (uint64_t)ts.tv_sec * 1000000000ULL + ts.tv_nsec;
 }
 
-static double test_buffer(int use_hugepages) {
+static long read_anon_hugepages_kb(void) {
+    FILE *f = fopen("/proc/self/smaps_rollup", "r");
+    if (!f) return -1;
+    char line[256];
+    long kb = -1;
+    while (fgets(line, sizeof(line), f)) {
+        if (sscanf(line, "AnonHugePages: %ld kB", &kb) == 1) break;
+    }
+    fclose(f);
+    return kb;
+}
+
+static double test_buffer(int use_hugepages, long *delta_thp_kb) {
     void *mem = mmap(NULL, BUFFER_SIZE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (mem == MAP_FAILED) {
         perror("mmap");
         return -1.0;
     }
 
-    if (use_hugepages) {
-        if (madvise(mem, BUFFER_SIZE, MADV_HUGEPAGE) != 0) {
-            perror("madvise MADV_HUGEPAGE");
-        }
+    // Must advise BEFORE first page fault so thp_enabled=[always] does not back 4KB test with 2MB PMDs.
+    int advice = use_hugepages ? MADV_HUGEPAGE : MADV_NOHUGEPAGE;
+    if (madvise(mem, BUFFER_SIZE, advice) != 0) {
+        perror(use_hugepages ? "madvise MADV_HUGEPAGE" : "madvise MADV_NOHUGEPAGE");
     }
+
+    long thp_before = read_anon_hugepages_kb();
 
     // Touch all pages to fault them in
     memset(mem, 0x5A, BUFFER_SIZE);
+
+    long thp_after = read_anon_hugepages_kb();
+    if (delta_thp_kb) {
+        *delta_thp_kb = (thp_before >= 0 && thp_after >= 0) ? (thp_after - thp_before) : -1;
+    }
 
     volatile uint64_t *ptr = (volatile uint64_t *)mem;
     size_t step = 4096 / sizeof(uint64_t); // 1 access per 4KB page
@@ -60,14 +79,15 @@ int main(void) {
     printf("========================================================================\n");
 
     // Warmup
-    test_buffer(0);
+    test_buffer(0, NULL);
 
-    double ms_4k = test_buffer(0);
-    double ms_huge = test_buffer(1);
+    long thp_4k_kb = -1, thp_2m_kb = -1;
+    double ms_4k = test_buffer(0, &thp_4k_kb);
+    double ms_huge = test_buffer(1, &thp_2m_kb);
     double delta = ((ms_4k - ms_huge) / ms_4k) * 100.0;
 
-    printf("4KB Standard Pages : %8.2f ms\n", ms_4k);
-    printf("2MB HugePages (THP): %8.2f ms\n", ms_huge);
+    printf("4KB Standard Pages : %8.2f ms (AnonHugePages delta: %ld kB)\n", ms_4k, thp_4k_kb);
+    printf("2MB HugePages (THP): %8.2f ms (AnonHugePages delta: %ld kB)\n", ms_huge, thp_2m_kb);
     printf("Improvement        : %+7.1f %%\n", delta);
     printf("========================================================================\n");
 

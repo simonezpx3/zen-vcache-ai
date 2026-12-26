@@ -51,7 +51,8 @@ index a76af8487..de4f55a34 100644
 +    int moe_limit = __atomic_load_n(&ggml_moe_threads_limit, __ATOMIC_RELAXED);
 +    if (moe_limit < 0) {
 +        const char * env = getenv("GGML_MOE_THREADS");
-+        moe_limit = (env && env[0]) ? atoi(env) : 0;
++        int val = (env && env[0]) ? atoi(env) : 0;
++        moe_limit = val > 0 ? val : 0;
 +        __atomic_store_n(&ggml_moe_threads_limit, moe_limit, __ATOMIC_RELAXED);
 +    }
 +    int moe_nta = __atomic_load_n(&ggml_moe_nta_enabled, __ATOMIC_RELAXED);
@@ -60,7 +61,7 @@ index a76af8487..de4f55a34 100644
 +        moe_nta = (env && env[0] && atoi(env) != 0) ? 1 : 0;
 +        __atomic_store_n(&ggml_moe_nta_enabled, moe_nta, __ATOMIC_RELAXED);
 +    }
-+    const int eff_nth = (moe_limit > 0 && moe_limit < nth && ids->ne[1] == 1) ? moe_limit : nth;
++    const int eff_nth = (moe_limit > 0 && moe_limit < nth && ids->ne[1] <= 4) ? moe_limit : nth;
 +
      // reset current_chunk
      for (int cur_a = ith; cur_a < n_as; cur_a += nth) {
@@ -71,6 +72,8 @@ index a76af8487..de4f55a34 100644
  
      ggml_barrier(params->threadpool);
  
++    // NOTE: do NOT early-return threads before any trailing ggml_barrier() (deadlock risk).
++    // Upstream legacy callers without trailing barriers must audit before rebasing.
 +    if (ith >= eff_nth) {
 +        return;
 +    }
@@ -82,10 +85,9 @@ index a76af8487..de4f55a34 100644
          int64_t nchunk0 = (nr0 + chunk_size - 1) / chunk_size;
          int64_t nchunk1 = (nr1 + chunk_size - 1) / chunk_size;
  
--        if (nchunk0 * nchunk1 < nth * 4 || disable_chunking) {
+         if (nchunk0 * nchunk1 < nth * 4 || disable_chunking) {
 -            nchunk0 = nr0 > nr1 ? nth : 1;
 -            nchunk1 = nr0 > nr1 ? 1 : nth;
-+        if (nchunk0 * nchunk1 < eff_nth * 4 || disable_chunking) {
 +            nchunk0 = nr0 > nr1 ? eff_nth : 1;
 +            nchunk1 = nr0 > nr1 ? 1 : eff_nth;
          }
@@ -95,7 +97,7 @@ index a76af8487..de4f55a34 100644
              const int64_t ir1_start = dr1 * ith1;
              const int64_t ir1_end = MIN(ir1_start + dr1, nr1);
  
-+            if (moe_nta) {
++            if (moe_nta && ir0_start < ir0_end && ir1_start < ir1_end) {
 +                ggml_prefetch_row_nta(src0_cur + ir0_start * nb01, nb01);
 +                if (ir0_start + 1 < ir0_end) {
 +                    ggml_prefetch_row_nta(src0_cur + (ir0_start + 1) * nb01, nb01);

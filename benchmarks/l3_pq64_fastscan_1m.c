@@ -135,9 +135,11 @@ int main(void) {
     madvise(pq_blocks, index_bytes, MADV_HUGEPAGE);
 
     uint64_t rng = PRNG_INIT_STATE;
-    for (size_t i = 0; i < index_bytes; i += 64) {
+    uint64_t* pq_u64 = (uint64_t*)pq_blocks;
+    size_t n_u64 = index_bytes / sizeof(uint64_t);
+    for (size_t i = 0; i < n_u64; i++) {
         rng = rng * 6364136223846793005ULL + 1442695040888963407ULL;
-        pq_blocks[i] = (uint8_t)(rng & 0x3F);
+        pq_u64[i] = rng & 0x3F3F3F3F3F3F3F3FULL;
     }
 
     uint8_t query_luts[PQ_M * 64] __attribute__((aligned(64)));
@@ -184,7 +186,7 @@ int main(void) {
 
     printf("----------------------------------------------------------------------------------------------------\n");
     printf("  IVF + PQ64 Top-4096 [1 Core] : %7.2f us / query | %8.1f QPS | Zero DDR5 Access (sink=%d)\n",
-           ts_lat_us, ts_qps, (int)(best_sink & 0xFF));
+           ts_lat_us, ts_qps, (int)best_sink);
     printf("====================================================================================================\n");
 
     free(block_scores);

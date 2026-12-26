@@ -1,3 +1,4 @@
+# Meta: date=2026-12-26T19:04:36+01:00 kernel=7.3.10-6-omarchy cpus=8 smt=0 thp=always [madvise] never git=f7b239d
 ====================================================================
  AMD Zen 4 AVX-512 Micro-AI SIMD Benchmark (Ryzen 7 7800X3D)
 ====================================================================
@@ -5,16 +6,16 @@ Dataset size: 1250 documents x 512 bits = 80000 bytes (78.12 KiB)
 Residency domain: Unified 96MB L3 SRAM Cache
 
 Benchmark 1 // 1-bit Hamming Search (AVX-512 VPOPCNTDQ):
-  Iterations: 2000 full index scans
-  Average latency per full scan: 1.37 us (0.0014 ms)
-  Throughput: 909.54 million vector comparisons / sec
+  Iterations: 2000 full index scans (checksum[0]=239)
+  Average latency per full scan: 1.32 us (0.0013 ms)
+  Throughput: 947.34 million vector comparisons / sec
 
 Benchmark 2 // 512-dim INT8 Dot-Product (AVX-512 VNNI VPDPBUSD):
   Iterations: 100000 dot products
-  Average latency per 512-dim dot product: 0.2 ns (checksum: 256948)
+  Average latency per 512-dim dot product: 3.7 ns (checksum: 256948)
 
 Benchmark 3 // 512-dim Signed INT8 Dot-Product (AVX-512BW _mm512_madd_epi16):
-  Average latency per 512-dim signed dot product: 0.2 ns (checksum: 298229)
+  Average latency per 512-dim signed dot product: 12.3 ns (checksum: 298229)
 
 ====================================================================
  Verification: ALL AVX-512 SIMD KERNELS PASSED (Sub-microsecond SRAM)

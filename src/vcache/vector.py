@@ -240,7 +240,7 @@ class TwoTierIVFRaBitQIndex:
         self.doc_bias_packed = None
         self.doc_ids_packed = None
 
-    def _alloc_thp_array(self, shape: tuple[int, ...], dtype) -> "np.ndarray":
+    def _alloc_thp_array(self, shape: tuple[int, ...], dtype) -> np.ndarray:
         np = self._np
         nbytes = int(np.prod(shape)) * np.dtype(dtype).itemsize
         ptr = self.engine.alloc_thp(max(64, nbytes))
@@ -249,7 +249,7 @@ class TwoTierIVFRaBitQIndex:
         return np.ctypeslib.as_array(buf).view(dtype).reshape(shape)
 
     @staticmethod
-    def _quantize_s8(vecs: "np.ndarray") -> tuple["np.ndarray", "np.ndarray"]:
+    def _quantize_s8(vecs: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         import numpy as np
 
         norms = np.linalg.norm(vecs, axis=1, keepdims=True)
@@ -262,7 +262,7 @@ class TwoTierIVFRaBitQIndex:
         return np.ascontiguousarray(q), np.ascontiguousarray(bias)
 
     @staticmethod
-    def _quantize_1bit(vecs: "np.ndarray") -> "np.ndarray":
+    def _quantize_1bit(vecs: np.ndarray) -> np.ndarray:
         import numpy as np
 
         bits = (vecs >= 0.0).astype(np.uint8)
@@ -270,7 +270,7 @@ class TwoTierIVFRaBitQIndex:
 
     def build(
         self,
-        vectors_f32: "np.ndarray",
+        vectors_f32: np.ndarray,
         num_centroids: int = 256,
         niter: int = 12,
         batch_size: int = 8192,
@@ -366,12 +366,12 @@ class TwoTierIVFRaBitQIndex:
 
     def search(
         self,
-        query_f32: "np.ndarray",
+        query_f32: np.ndarray,
         top_k: int = 10,
         top_c_stage1: int = 512,
         nprobe: int = 48,
         use_nta: bool = True,
-    ) -> tuple["np.ndarray", "np.ndarray"]:
+    ) -> tuple[np.ndarray, np.ndarray]:
         np = self._np
         q_rot = (query_f32.astype(np.float32).reshape(1, self.DIM)) @ self.rot_matrix
         q_bin = self._quantize_1bit(q_rot)
@@ -410,8 +410,8 @@ class TwoTierIVFRaBitQIndex:
     def __del__(self):
         try:
             self.close()
-        except Exception:
-            pass
+        except (AttributeError, OSError, ValueError):
+            return
 
 
 def main():

@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dev tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends gcc libomp-dev
+          python3 -m pip install --upgrade pip ruff numpy
+
+      - name: Compile C/AVX-512 micro-kernels (build-only, no perf assertions)
+        run: |
+          make -C kernels
+          gcc -O3 -mavx512f -mavx512vpopcntdq -mavx512vnni -mavx512bw \
+            benchmarks/simd_l3_rag.c -o /tmp/simd_l3_rag
+          gcc -O3 benchmarks/hugepages_test.c -o /tmp/hugepages_test
+          gcc -O3 -mavx512f -mavx512vbmi -mavx512vnni -fopenmp \
+            benchmarks/l3_pq64_fastscan_1m.c -o /tmp/l3_pq64_fastscan_1m
+
+      - name: Lint (ruff)
+        run: ruff check src tests benchmarks
+
+      - name: Unit tests
+        env:
+          PYTHONPATH: src
+        run: python3 -m unittest discover -s tests -p "test_*.py" -v

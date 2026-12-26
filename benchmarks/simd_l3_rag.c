@@ -103,12 +103,13 @@ int main(void) {
     double t0 = get_time_sec();
     for (int i = 0; i < ITERATIONS; i++) {
         avx512_batch_hamming(query_bin, bin_docs, NUM_DOCS, distances);
+        asm volatile("" : "+m"(query_bin[0]) : "r"(distances) : "memory");
     }
     double t1 = get_time_sec();
     double avg_hamming_us = ((t1 - t0) / ITERATIONS) * 1e6;
 
     printf("Benchmark 1 // 1-bit Hamming Search (AVX-512 VPOPCNTDQ):\n");
-    printf("  Iterations: %d full index scans\n", ITERATIONS);
+    printf("  Iterations: %d full index scans (checksum[0]=%u)\n", ITERATIONS, distances[0]);
     printf("  Average latency per full scan: %.2f us (%.4f ms)\n", avg_hamming_us, avg_hamming_us / 1000.0);
     printf("  Throughput: %.2f million vector comparisons / sec\n\n",
            (NUM_DOCS / (avg_hamming_us * 1e-6)) / 1e6);
@@ -122,9 +123,10 @@ int main(void) {
     }
 
     t0 = get_time_sec();
-    volatile int32_t vnni_res = 0;
+    int32_t vnni_res = 0;
     for (int i = 0; i < ITERATIONS * 50; i++) {
         vnni_res = vnni_dot_product(query_u8, centroid_s8, VEC_DIM);
+        asm volatile("" : "+m"(query_u8[0]) : "r"(vnni_res) : "memory");
     }
     t1 = get_time_sec();
     double avg_vnni_ns = ((t1 - t0) / (ITERATIONS * 50)) * 1e9;
@@ -138,9 +140,10 @@ int main(void) {
     for (int i = 0; i < VEC_DIM; i++) query_s8[i] = (rand() % 255) - 127;
 
     t0 = get_time_sec();
-    volatile int32_t s8_res = 0;
+    int32_t s8_res = 0;
     for (int i = 0; i < ITERATIONS * 50; i++) {
         s8_res = avx512_signed_int8_dot(query_s8, centroid_s8, VEC_DIM);
+        asm volatile("" : "+m"(query_s8[0]) : "r"(s8_res) : "memory");
     }
     t1 = get_time_sec();
     double avg_s8_ns = ((t1 - t0) / (ITERATIONS * 50)) * 1e9;

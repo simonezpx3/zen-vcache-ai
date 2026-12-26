@@ -1,7 +1,8 @@
+# Meta: date=2026-12-26T19:04:14+01:00 kernel=7.3.10-6-omarchy cpus=8 smt=0 thp=always [madvise] never git=f7b239d
 ========================================================================
  64MB L3 Working Buffer: 4KB Pages vs 2MB HugePages Latency
 ========================================================================
-4KB Standard Pages :     8.27 ms
-2MB HugePages (THP):     8.22 ms
-Improvement        :    +0.5 %
+4KB Standard Pages :     8.96 ms (AnonHugePages delta: 0 kB)
+2MB HugePages (THP):     9.11 ms (AnonHugePages delta: 65536 kB)
+Improvement        :    -1.6 %
 ========================================================================
