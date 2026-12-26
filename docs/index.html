@@ -126,8 +126,8 @@
           </tr>
           <tr>
             <td><strong>Local Vector RAG (1M vectors)</strong></td>
-            <td>8-thread AVX-512 <code>VPOPCNTDQ</code> (61 MiB in L3)</td>
-            <td class="metric">162.8 µs (6,144 QPS, 366 GB/s)</td>
+            <td><code>vcache-vector-bench</code> (8T AVX-512 <code>VPOPCNTDQ</code>, 61 MiB in L3)</td>
+            <td class="metric">162.8 µs (6,144 QPS, 366 GB/s); PQ64 FastScan: 127.37 µs / 502.47 GB/s (8T)</td>
           </tr>
           <tr>
             <td><strong>10M-Vector RAG (512-d)</strong></td>

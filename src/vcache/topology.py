@@ -135,7 +135,7 @@ def get_cpu_topology() -> CpuTopology:
         else:
             recommended_cores = "4-7"
     else:
-        recommended_cores = "4-7"
+        recommended_cores = "4-7" if logical_count >= 8 else f"0-{max(0, logical_count - 1)}"
 
     return CpuTopology(
         model_name=model_name,

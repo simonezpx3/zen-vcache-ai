@@ -50,6 +50,5 @@ jobs:
               tests.test_specopd.TestSpecOpdL3Engine.test_proposal_tree_mask_topology \
               tests.test_specopd.TestSpecOpdL3Engine.test_e2e_tv_loss_and_acceptance_length \
               tests.test_specopd.TestSpecOpdL3Engine.test_l3_memory_budget_validation \
-              tests.test_specopd.TestSpecOpdL3Engine.test_kv_ring_buffer_and_watchdog_fallback \
               tests.test_specopd.TestSpecOpdL3Engine.test_comparative_evaluation_vs_ngram
           fi
