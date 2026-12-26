@@ -73,7 +73,8 @@ void avx512_pq64_fastscan_1m(
             __m512i d2 = _mm512_permutexvar_epi8(c2, lut2);
             __m512i d3 = _mm512_permutexvar_epi8(c3, lut3);
 
-            // Pack 4 subspaces across 64 documents and accumulate via VPDPBUSD
+            // Accumulate groups of 4 adjacent documents per 32-bit lane via VPDPBUSD (AVX-512 VNNI)
+            // Note: microbenchmark throughput kernel (values bounded to [0..127] signed-positive).
             acc0 = _mm512_dpbusd_epi32(acc0, ones_u8, d0);
             acc1 = _mm512_dpbusd_epi32(acc1, ones_u8, d1);
             acc2 = _mm512_dpbusd_epi32(acc2, ones_u8, d2);
@@ -98,7 +99,10 @@ int32_t avx512_pq64_two_stage_1m(
     size_t num_cand_blocks
 ) {
     const __m512i ones_u8 = _mm512_set1_epi8(1);
-    int32_t global_best = -2147483647;
+    if (num_cand_blocks == 0) {
+        return 0;
+    }
+    int32_t global_best = -2147483647 - 1;
 
     for (size_t i = 0; i < num_cand_blocks; i++) {
         size_t b = candidate_blocks[i];
@@ -147,7 +151,13 @@ int main(void) {
         query_luts[i] = (uint8_t)((i * 13 + 7) & 0x7F);
     }
 
-    int32_t* block_scores = aligned_alloc(64, NUM_BLOCKS * sizeof(int32_t));
+    size_t scores_bytes = (NUM_BLOCKS * sizeof(int32_t) + 63) & ~(size_t)63;
+    int32_t* block_scores = aligned_alloc(64, scores_bytes);
+    if (!block_scores) {
+        perror("aligned_alloc");
+        free(pq_blocks);
+        return 1;
+    }
     uint32_t cand_blocks[64];
     for (int i = 0; i < 64; i++) cand_blocks[i] = (uint32_t)((i * 241) % NUM_BLOCKS);
 

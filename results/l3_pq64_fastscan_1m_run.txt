@@ -1,4 +1,4 @@
-# Meta: date=2026-12-26T19:04:36+01:00 kernel=7.3.10-6-omarchy cpus=8 smt=0 thp=always [madvise] never git=f7b239d
+# Meta: date=2026-12-26T20:36:36+01:00 kernel=7.3.10-6-omarchy cpus=8 smt=0 thp=always [madvise] never git=66ffd5e
 ====================================================================================================
  Benchmark 12: 1,000,000-Vector PQ64 FastScan (VPERMB + VPDPBUSD) in 64MB 3D V-Cache
 ====================================================================================================
@@ -6,9 +6,9 @@
   Residency Domain      : 100% inside 64 MB 3D V-Cache Safe Zone (2MB HugePages enabled)
   ADC Lookup Table Size : 4.00 KiB (64 subspaces x 64 centroids, pinned in 32 KiB L1D)
 ----------------------------------------------------------------------------------------------------
-  Exhaustive 1M Scan [1 Core ] :  675.23 us / query |   1481.0 QPS |   1.48 B vec/s |  94.78 GB/s
-  Exhaustive 1M Scan [4 Cores] :  184.84 us / query |   5410.2 QPS |   5.41 B vec/s | 346.25 GB/s
-  Exhaustive 1M Scan [8 Cores] :  127.37 us / query |   7851.1 QPS |   7.85 B vec/s | 502.47 GB/s
+  Exhaustive 1M Scan [1 Core ] :  661.22 us / query |   1512.4 QPS |   1.51 B vec/s |  96.79 GB/s
+  Exhaustive 1M Scan [4 Cores] :  157.23 us / query |   6360.0 QPS |   6.36 B vec/s | 407.04 GB/s
+  Exhaustive 1M Scan [8 Cores] :  173.99 us / query |   5747.5 QPS |   5.75 B vec/s | 367.84 GB/s
 ----------------------------------------------------------------------------------------------------
-  IVF + PQ64 Top-4096 [1 Core] :    2.62 us / query | 382093.4 QPS | Zero DDR5 Access (sink=924750000)
+  IVF + PQ64 Top-4096 [1 Core] :    2.54 us / query | 393022.4 QPS | Zero DDR5 Access (sink=924750000)
 ====================================================================================================

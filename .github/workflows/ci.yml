@@ -31,6 +31,22 @@ jobs:
           gcc -O3 -mavx512f -mavx512vbmi -mavx512vnni -fopenmp \
             benchmarks/l3_pq64_fastscan_1m.c -o /tmp/l3_pq64_fastscan_1m
 
+      - name: Sanitizer smoke (ASAN + UBSAN)
+        run: |
+          gcc -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
+            benchmarks/hugepages_test.c -o /tmp/hugepages_test_san
+          /tmp/hugepages_test_san
+          if grep -q 'avx512_vpopcntdq' /proc/cpuinfo && grep -q 'avx512_vnni' /proc/cpuinfo; then
+            gcc -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
+              -mavx512f -mavx512vpopcntdq -mavx512vnni -mavx512bw \
+              benchmarks/simd_l3_rag.c -o /tmp/simd_l3_rag_san
+            /tmp/simd_l3_rag_san
+            gcc -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
+              -mavx512f -mavx512vbmi -mavx512vnni -fopenmp \
+              benchmarks/l3_pq64_fastscan_1m.c -o /tmp/l3_pq64_fastscan_1m_san
+            /tmp/l3_pq64_fastscan_1m_san
+          fi
+
       - name: Lint (ruff)
         run: ruff check src tests benchmarks
 
