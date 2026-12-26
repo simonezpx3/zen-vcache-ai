@@ -22,7 +22,14 @@ class TestTopology(unittest.TestCase):
         self.assertGreater(topo.total_logical_cpus, 0)
         self.assertGreater(topo.physical_cores, 0)
         self.assertIsInstance(topo.has_3d_vcache, bool)
-        self.assertIn(topo.recommended_infer_cores, ["2-7", "4-7", "0-7", "0-3"])
+        cores = _parse_cpu_list(topo.recommended_infer_cores)
+        self.assertTrue(
+            cores, f"empty recommended_infer_cores: {topo.recommended_infer_cores!r}"
+        )
+        self.assertTrue(
+            all(0 <= c < topo.total_logical_cpus for c in cores),
+            f"cores {cores} out of range [0, {topo.total_logical_cpus})",
+        )
 
     def test_avx512_vbmi_flag_detection(self):
         fake_cpuinfo = (

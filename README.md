@@ -43,7 +43,7 @@ Measured on **AMD Ryzen 7 7800X3D (96 MiB L3, `SMT=Off`, `THP=always` baseline /
 | **35B Lazy MoE (`Qwen4-35B-A3B` `IQ4_XS`)** | `vcache-run -c 2-7` + `GGML_MOE_NTA=1` + lazy NVMe `mmap` (`b13068`) | **`48.02 tok/s`** `tg64` (**`+19.0%`**), **`257.10 tok/s`** `pp128` (**`+13.6%`**) | `31.27 GiB` model runs in `2.85 GB` VRAM + `3.69 GiB` RSS (vs `51.1 tok/s` at `6.77 GB` VRAM with `-ncmoe 30`) |
 | **26B MoE (`Gemma 4 26B.A4B`)** | `6C (2-7)` + `--moe-cache-mib 3072` + `q8_0 KV` | **`40.5 tok/s`**, **50% less KV VRAM** | Fits `c=8192` context with ~0% speed penalty vs FP16 KV |
 | **Code Editing (`Qwen3.5-9B`)** | `--spec-type ngram-map-k4v,ngram-mod` (`0 MiB` extra VRAM) | **`80.9 tok/s`** (`1.19x` refactor) up to **`701.9 tok/s`** (`10.80x` warm) | Faster code generation and refactoring for free |
-| **Local Vector RAG (1M vectors)** | 8-thread AVX-512 `VPOPCNTDQ` (`61 MiB` in L3) | **`162.8 µs`** (**`6,144 QPS`**, `366 GB/s`) | Sub-millisecond retrieval with zero GPU usage |
+| **Local Vector RAG (1M vectors)** | `vcache-vector-bench` (`libl3_vector.so`, 8T AVX-512 `VPOPCNTDQ`, `61 MiB` in L3) | **`162.8 µs`** (**`6,144 QPS`**, `366 GB/s`) | Sub-millisecond retrieval with zero GPU usage; PQ64 FastScan (`VPERMB+VPDPBUSD`, `l3_pq64_fastscan_1m_run.txt`) reaches **`127.37 µs`** / **`502.47 GB/s`** (`8T`) |
 | **10M-Vector RAG (`512-d`)** | Two-tier L3 RaBitQ (`36.5 MiB`) + THP `VPDPBUSD` (`4.84 GiB` DDR5-NTA) | **`296.4 µs`** P50 / **`358.0 µs`** P99 (**`3,313 QPS`**, `0.938` Recall@10) | Scales 10× past L3 capacity with `0` GPU VRAM |
 | **Contention Isolation (`NTA`)** | `_mm_stream_si64` background thrashers vs L3 index | **`2,596.2 µs` P99** (`83.5 µs` std vs `151.0 µs` unpinned) | Prevents background tasks from spiking RAG/draft latency |
 
@@ -54,7 +54,7 @@ Measured on **AMD Ryzen 7 7800X3D (96 MiB L3, `SMT=Off`, `THP=always` baseline /
 
 ### When 3D V-Cache Helps vs. When It Does Not
 
-- **Huge win (2x–5x):** Working sets between **32 MiB and 96 MiB** (HNSW/PQ64 vector RAG, `SQLite` mmap databases, small classifiers) and keeping `< 12 MiB` speculative n-gram tables hot under desktop load.
+- **Huge win (2x–5x):** Working sets between **32 MiB and 96 MiB** (HNSW/PQ64 vector RAG, small classifiers) and keeping `< 12 MiB` speculative n-gram tables hot under desktop load. *(Note: `SQLite` mmap on a small `17.52 MB` page-cache-hot DB measured **12.7% slower** than standard I/O in `results/sqlite_mmap_run.txt`.)*
 - **No magic bullet:** Dense or MoE model weights **> 96 MiB** streaming from system RAM (e.g., even a `463 MiB` `0.5B Q4_K_M` model on CPU) are bottlenecked by **DDR5 bandwidth**, not L3 size. Fully VRAM-resident GPU models do not touch CPU L3 during forward passes.
 
 ### Single-CCD vs. Dual-CCD X3D & Non-X3D CPUs
@@ -148,7 +148,7 @@ Measured via `llama-bench -ngl 99 -ot "\.ffn_.*_exps\.=CPU" -p 128 -n 64 -r 3` u
 <details>
 <summary><strong>2. Zen 4 PMU Verification, Cache Cliff &amp; NTA Contention Guard</strong></summary>
 
-- **Cache Cliff (`cache_cliff`, 2MB THP):** Latency stays flat at **10.45–11.25 ns** (`8–64 MiB`), rises to **`20.42 ± 0.59 ns`** at `96 MiB`, and spills to DDR5 at **`31.62–56.52 ns`** (`112–256 MiB`).
+- **Cache Cliff (`cache_cliff`, random pointer chasing, 2MB THP):** Latency stays flat at **10.45–11.25 ns** (`8–64 MiB`), rises to **`20.42 ± 0.59 ns`** at `96 MiB`, and spills to DDR5 at **`31.62–56.52 ns`** (`112–256 MiB`). *(By contrast, sequential 4KB-stride reads in `results/hugepages_run.txt` show `-1.6%` noise: `8.96 ms` 4KB vs `9.11 ms` 2MB THP, verified `0 kB` vs `65536 kB` `AnonHugePages`.)*
 - **Zen 4 Hardware PMU (`perf stat`, 0% multiplexing):** `ls_dmnd_fills_from_sys.local_ccx = 2,312,927,028` (L3 CCX hits) vs `ls_dmnd_fills_from_sys.dram_io_near = 697,828,326` (DDR5 fills).
 - **L3 Thrasher Sensitivity (Cores `0-1`, 64 MiB thrasher):**
   - `16 MiB` buffer (`LsDmndFillsFromSys`): `0.05%` → `57.05%` miss rate (`1,141x` jump)
