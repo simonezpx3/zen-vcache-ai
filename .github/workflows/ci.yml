@@ -37,4 +37,19 @@ jobs:
       - name: Unit tests
         env:
           PYTHONPATH: src
-        run: python3 -m unittest discover -s tests -p "test_*.py" -v
+        run: |
+          if grep -q 'avx512_vpopcntdq' /proc/cpuinfo && grep -q 'avx512_vnni' /proc/cpuinfo; then
+            python3 -m unittest discover -s tests -p "test_*.py" -v
+          else
+            echo "No AVX-512 VPOPCNTDQ/VNNI on runner; skipping AVX-512 runtime tests (build verified above)."
+            python3 -m unittest -v \
+              tests.test_topology \
+              tests.test_qwen3_draft \
+              tests.test_shortlist_16k \
+              tests.test_benchmark.TestBenchmark.test_format_table \
+              tests.test_specopd.TestSpecOpdL3Engine.test_proposal_tree_mask_topology \
+              tests.test_specopd.TestSpecOpdL3Engine.test_e2e_tv_loss_and_acceptance_length \
+              tests.test_specopd.TestSpecOpdL3Engine.test_l3_memory_budget_validation \
+              tests.test_specopd.TestSpecOpdL3Engine.test_kv_ring_buffer_and_watchdog_fallback \
+              tests.test_specopd.TestSpecOpdL3Engine.test_comparative_evaluation_vs_ngram
+          fi
