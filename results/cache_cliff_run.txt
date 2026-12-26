@@ -1,19 +1,20 @@
+# Meta: date=2026-12-26T20:40:45+01:00 kernel=7.3.10-6-omarchy cpus=8 smt=0 thp=always [madvise] never git=86244de
 ====================================================================================================
  AMD Ryzen 7 7800X3D Cache & TLB Cliff Benchmark (Pointer Chasing, CPU Pinned, 2MB Aligned)
  Unified 96MB L3 (3D V-Cache) vs System DDR5 | 4KB Pages (TLB-bound) vs 2MB THP (Cache-bound)
 ====================================================================================================
 Size       | 4KB Latency (med±std) | 2MB THP (med±std)     | Primary Bottleneck / Zone     
 -----------+------------------------+------------------------+--------------------------------------
-   8 MB    |     12.48 ±  0.08 ns   |     10.84 ±  0.08 ns   | L3 SRAM (Fits in L2 dTLB)
-  16 MB    |     14.00 ±  0.03 ns   |     11.09 ±  0.12 ns   | Unified 96MB L3 (4KB = TLB Misses)
-  24 MB    |     15.28 ±  0.08 ns   |     11.18 ±  0.04 ns   | Unified 96MB L3 (4KB = TLB Misses)
-  32 MB    |     16.07 ±  0.18 ns   |     11.30 ±  0.37 ns   | Unified 96MB L3 (4KB = TLB Misses)
-  48 MB    |     17.13 ±  0.58 ns   |     11.20 ±  0.96 ns   | Unified 96MB L3 (4KB = TLB Misses)
-  64 MB    |     19.44 ±  1.25 ns   |     11.30 ±  0.92 ns   | Unified 96MB L3 (4KB = TLB Misses)
-  80 MB    |     26.74 ±  2.08 ns   |     16.23 ±  3.13 ns   | Unified 96MB L3 (4KB = TLB Misses)
-  96 MB    |     33.75 ±  1.41 ns   |     23.59 ±  2.54 ns   | Unified 96MB L3 (4KB = TLB Misses)
- 112 MB    |     38.51 ±  1.19 ns   |     33.27 ±  1.67 ns   | DDR5 Memory Bus (L3 Spillover)
- 128 MB    |     45.10 ±  1.36 ns   |     35.56 ±  0.84 ns   | DDR5 Memory Bus (L3 Spillover)
- 160 MB    |     54.73 ±  1.05 ns   |     45.86 ±  0.38 ns   | DDR5 Memory Bus (L3 Spillover)
- 256 MB    |     66.41 ±  0.60 ns   |     56.77 ±  0.15 ns   | DDR5 Memory Bus (L3 Spillover)
+   8 MB    |     12.34 ±  0.06 ns   |     10.77 ±  0.17 ns   | L3 SRAM (Fits in L2 dTLB)
+  16 MB    |     13.87 ±  0.12 ns   |     11.06 ±  0.09 ns   | Unified 96MB L3 (4KB = TLB Misses)
+  24 MB    |     15.13 ±  0.08 ns   |     11.09 ±  0.09 ns   | Unified 96MB L3 (4KB = TLB Misses)
+  32 MB    |     16.21 ±  0.27 ns   |     11.27 ±  0.13 ns   | Unified 96MB L3 (4KB = TLB Misses)
+  48 MB    |     17.07 ±  0.11 ns   |     11.20 ±  0.47 ns   | Unified 96MB L3 (4KB = TLB Misses)
+  64 MB    |     23.01 ±  1.56 ns   |     11.36 ±  1.43 ns   | Unified 96MB L3 (4KB = TLB Misses)
+  80 MB    |     24.77 ±  4.34 ns   |     13.03 ±  0.64 ns   | Unified 96MB L3 (4KB = TLB Misses)
+  96 MB    |     35.19 ±  1.57 ns   |     21.53 ±  1.82 ns   | Unified 96MB L3 (4KB = TLB Misses)
+ 112 MB    |     40.06 ±  1.98 ns   |     33.67 ±  2.36 ns   | DDR5 Memory Bus (L3 Spillover)
+ 128 MB    |     46.87 ±  2.33 ns   |     41.31 ±  1.65 ns   | DDR5 Memory Bus (L3 Spillover)
+ 160 MB    |     54.77 ±  4.01 ns   |     48.18 ±  2.89 ns   | DDR5 Memory Bus (L3 Spillover)
+ 256 MB    |     66.65 ±  0.59 ns   |     56.58 ±  0.55 ns   | DDR5 Memory Bus (L3 Spillover)
 ====================================================================================================

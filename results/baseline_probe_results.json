@@ -16,5 +16,7 @@
     "mean": 14.701
   },
   "cpu": "AMD Ryzen 7 7800X3D (8C/16T, 96MB L3)",
-  "kernel": "7.2.8-9-omarchy"
+  "kernel": "7.2.8-9-omarchy",
+  "historical": true,
+  "note": "Historical pre-SMT-off baseline probe captured on kernel 7.2.8-9-omarchy (8C/16T); retained for reference."
 }

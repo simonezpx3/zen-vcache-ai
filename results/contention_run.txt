@@ -1,7 +1,8 @@
+# Meta: date=2026-12-26T20:42:13+01:00 kernel=7.3.10-6-omarchy cpus=8 smt=0 thp=always [madvise] never git=86244de
 ======================================================================
 AMD Ryzen 7 7800X3D: 3D V-Cache Contention & Isolation Benchmark
 ======================================================================
-Index loaded: 1614 documents, 201.88 KiB L3 Hot Index.
+Index loaded: 2883 documents, 360.50 KiB L3 Hot Index.
 
 Phase 1 // Measuring Quiet Baseline (No Contention)...
 
@@ -17,14 +18,14 @@ Stopping NTA stress workers...
 ==================================================================================================
 Metric           | Quiet (0-3)    | Unpinned       | Pinned (Temp)    | Pinned vs NTA   
 --------------------------------------------------------------------------------------------------
-P50              |    2192.7 µs   |    2421.7 µs   |      2383.8 µs   |      2205.4 µs
-P90              |    2363.4 µs   |    2668.4 µs   |      2630.1 µs   |      2422.6 µs
-P95              |    2379.2 µs   |    2737.7 µs   |      2673.2 µs   |      2581.4 µs
-P99              |    2418.3 µs   |    2973.7 µs   |      2836.1 µs   |      7418.6 µs
-MAX              |    2466.1 µs   |    3523.1 µs   |      2926.6 µs   |     11685.8 µs
-JITTER (STD)     |      66.6 µs   |     159.0 µs   |       137.5 µs   |       786.6 µs
+P50              |    3636.6 µs   |    3900.8 µs   |      3807.6 µs   |      3591.1 µs
+P90              |    3701.7 µs   |    4163.5 µs   |      3977.9 µs   |      3785.9 µs
+P95              |    3895.0 µs   |    4225.7 µs   |      4058.2 µs   |      3806.2 µs
+P99              |    3963.0 µs   |    4358.6 µs   |      4750.9 µs   |      3922.7 µs
+MAX              |    5387.3 µs   |    4716.4 µs   |      7376.1 µs   |      4290.5 µs
+JITTER (STD)     |     121.0 µs   |     171.7 µs   |       254.6 µs   |        96.4 µs
 ==================================================================================================
 
-Result (Temporal): vcache-run isolation reduces p99 tail latency by 137.5 µs (13.5% lower std).
-Result (NTA Guard): Non-temporal thrashers change pinned p99 by +4582.4 µs (7418.6 µs vs 2836.1 µs).
+Result (Temporal): vcache-run isolation increases p99 by 392.3 µs (7800X3D shares 96MB L3 across all 8 cores without PQoS/CAT; pinning alone does not block L3 eviction).
+Result (NTA Guard): Non-temporal thrashers change pinned p99 by -828.2 µs (3922.7 µs vs 4750.9 µs).
 Detailed metrics saved to: results/contention_benchmark_results.json
