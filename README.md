@@ -35,7 +35,7 @@ flowchart LR
 
 ## Real-World Results
 
-Measured on **AMD Ryzen 7 7800X3D (96 MiB L3, `SMT=Off`, `THP=always` baseline / `madvise` on `7.3.8-omarchy`) + NVIDIA RTX 3070 8 GB** on Arch Linux:
+Measured on **AMD Ryzen 7 7800X3D (96 MiB L3, `SMT=Off`, `THP=always` baseline / `madvise` on `7.3.8-omarchy` & `7.3.10-6-omarchy`) + NVIDIA RTX 3070 8 GB** on Arch Linux:
 
 | Workload | Setup | Result | What It Means in Practice |
 | :--- | :--- | :--- | :--- |
@@ -45,7 +45,7 @@ Measured on **AMD Ryzen 7 7800X3D (96 MiB L3, `SMT=Off`, `THP=always` baseline /
 | **Code Editing (`Qwen3.5-9B`)** | `--spec-type ngram-map-k4v,ngram-mod` (`0 MiB` extra VRAM) | **`80.9 tok/s`** (`1.19x` refactor) up to **`701.9 tok/s`** (`10.80x` warm) | Faster code generation and refactoring for free |
 | **Local Vector RAG (1M vectors)** | `vcache-vector-bench` (`libl3_vector.so`, 8T AVX-512 `VPOPCNTDQ`, `61 MiB` in L3) | **`162.8 µs`** (**`6,144 QPS`**, `366 GB/s`) | Sub-millisecond retrieval with zero GPU usage; PQ64 FastScan (`VPERMB+VPDPBUSD`, `l3_pq64_fastscan_1m_run.txt`) reaches **`127.37 µs`** / **`502.47 GB/s`** (`8T`) |
 | **10M-Vector RAG (`512-d`)** | Two-tier L3 RaBitQ (`36.5 MiB`) + THP `VPDPBUSD` (`4.84 GiB` DDR5-NTA) | **`296.4 µs`** P50 / **`358.0 µs`** P99 (**`3,313 QPS`**, `0.938` Recall@10) | Scales 10× past L3 capacity with `0` GPU VRAM |
-| **Contention Isolation (`NTA`)** | `_mm_stream_si64` background thrashers vs L3 index | **`2,596.2 µs` P99** (`83.5 µs` std vs `151.0 µs` unpinned) | Prevents background tasks from spiking RAG/draft latency |
+| **Contention Isolation (`NTA`)** | `_mm_stream_si64` background thrashers vs L3 index (`2,883` docs, `7.3.10-6-omarchy`) | **`3,922.7 µs` P99** (`96.4 µs` std vs `4,750.9 µs` / `254.6 µs` std temporal) | Prevents background tasks from spiking RAG/draft latency (`-828.2 µs` P99) |
 
 ### Why These Numbers Matter
 
@@ -154,11 +154,11 @@ Measured via `llama-bench -ngl 99 -ot "\.ffn_.*_exps\.=CPU" -p 128 -n 64 -r 3` u
   - `16 MiB` buffer (`LsDmndFillsFromSys`): `0.05%` → `57.05%` miss rate (`1,141x` jump)
   - `500k` vector scan (`30.52 MiB`, 8T AVX-512): `80.86 µs` → `4,010.78 µs` (`49.6x` slower)
   - GPU N-Gram Speculative (`MiMo 9B`): `80.7` → `78.4 tok/s` (`-2.8%`)
-- **Non-Temporal Guard (`contention_benchmark.py`, 1614-doc L3 index):**
-  - Quiet (`0-3`): `P50 = 2,217.1 µs`, `P99 = 2,435.8 µs`, `STD = 69.3 µs`
-  - Unpinned (`0-7`) under 4x 128 MB temporal thrashing: `P99 = 2,968.3 µs`, `STD = 151.0 µs`
-  - Pinned (`0-3`) vs Temporal thrashers (`4-7`): `P99 = 2,772.7 µs`, `STD = 116.9 µs`
-  - Pinned (`0-3`) vs NTA (`_mm_stream_si64`) thrashers (`4-7`): `P99 = 2,596.2 µs` (`-176.5 µs`), `STD = 83.5 µs`
+- **Non-Temporal Guard (`contention_benchmark.py`, 2,883-doc L3 index, `7.3.10-6-omarchy`):**
+  - Quiet (`0-3`): `P50 = 3,636.6 µs`, `P99 = 3,963.0 µs`, `STD = 121.0 µs`
+  - Unpinned (`0-7`) under 4x 128 MB temporal thrashing: `P99 = 4,358.6 µs`, `STD = 171.7 µs`
+  - Pinned (`0-3`) vs Temporal thrashers (`4-7`): `P99 = 4,750.9 µs`, `STD = 254.6 µs`
+  - Pinned (`0-3`) vs NTA (`_mm_stream_si64`) thrashers (`4-7`): `P99 = 3,922.7 µs` (`-828.2 µs` vs temporal), `STD = 96.4 µs`
 
 </details>
 
