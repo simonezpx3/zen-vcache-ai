@@ -115,6 +115,11 @@
             <td class="metric">48.02 tok/s tg64 (+19.0%), 2.85 GiB VRAM / 3.69 GiB RSS</td>
           </tr>
           <tr>
+            <td><strong>MoE Fleet (<code>zen-b13729</code> + <code>--moe-cache-mib</code>)</strong></td>
+            <td><code>b13729</code> (<code>a730967</code>) + <code>patches/v1.0.0/*</code> + <code>-cmoe</code> + <code>GGML_MOE_NTA=1/T=5</code></td>
+            <td class="metric">qwen4-heretic: 66.1 tok/s (+38.1% vs b13068, 25k: 1146.8/57.1); moe35: 87.1 tok/s; moe36-mtp: 89.3 tok/s (+55.8%)</td>
+          </tr>
+          <tr>
             <td><strong>26B MoE (Gemma 4 26B.A4B)</strong></td>
             <td><code>6C (2-7)</code> + <code>--moe-cache-mib 3072</code> + <code>q8_0 KV</code></td>
             <td class="metric">40.5 tok/s, 50% less KV VRAM</td>
