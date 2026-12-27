@@ -119,6 +119,17 @@ Measured via `llama-bench -ngl 99 -ot "\.ffn_.*_exps\.=CPU" -p 128 -n 64 -r 3` u
 
 > **THP nuance (`AnonHugePages` vs `FilePmdMapped`):** On `btrfs` without `CONFIG_READ_ONLY_THP_FOR_FS=y`, file-backed GGUF `mmap` weights report `FilePmdMapped: 0 kB` regardless of `MADV_HUGEPAGE` (it acts as a harmless no-op hint). Transparent HugePages still back **anonymous** allocations (`AnonHugePages`: ~500–630 MiB for heap/compute buffers and `l3_vector_kernel` indexes).
 
+**`b13729` (`a730967`) + `patches/v1.0.0/*` + In-Graph `--moe-cache-mib` (`-c 49152 -ctk/-ctv q8_0 -fa on`, no `ngram-mod`, `6C 2-7`):**
+
+Both `patches/v1.0.0/ggml-moe-nta.patch` and `patches/v1.0.0/ggml-mmap-thp.patch` apply **cleanly** onto upstream `b13729` (`2 files changed, 53 insertions(+), 4 deletions(-)`). Combining dynamic GPU LRU MoE caching (`-cmoe --moe-cache-mib`) with `GGML_MOE_NTA=1` / `GGML_MOE_THREADS=5` beats static `-ncmoe` (`b13068-zen 86da440`) and wins **8/8 metrics** over clean `b13729`:
+
+| Model | `b13068-zen` (`-ncmoe`) | Clean `b13729` (`-cmoe`) | **`zen-b13729` (`NTA=1, T=5`)** | 25k Prompt / Gen (`zen-b13729` vs clean) | Peak VRAM |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **`qwen4-heretic`** (`IQ4_XS`, `4096 MiB`) | `47.87 t/s` *(ncmoe 30)* | `63.60 t/s` | **`66.12 t/s`** *(+38.1% vs b13068, +4.0% vs clean)* | **`1146.77` / `57.14 t/s`** *(+1.8% / +2.2%)* | `7375 MiB` |
+| **`qwen4-ud`** (`UD-Q4_K_M`, `3584 MiB`) | `28.33 t/s` *(ncmoe 34)* | `33.62 t/s` | **`34.99 t/s`** *(+23.5% vs b13068, +4.1% vs clean)* | **`830.20` / `33.60 t/s`** *(+5.9% / +1.1%)* | `7343 MiB` |
+
+*(Unpatched `b13729` `qwen4-heretic` `-cmoe --moe-cache-mib 4096` reached `67.20 t/s` on a separate 262-token sweep vs `47.87 t/s` baseline, `+40.4%`. `--moe-cache-fit` aborts when `-ot per_layer_token_embd=CPU` or `-ngl 99` is set; `--moe-cache-cpu-share 0.2` was slower than `0.0` on both models.)*
+
 **VRAM Hot-Expert Cache (`--moe-cache-mib`) on 8 GB RTX 3070 (`6C 2-7`):**
 
 | Model | `-ot` (All Experts CPU) | `--moe-cache-mib 2048` | `--moe-cache-mib 3072` | `--moe-cache-mib 4096` | `--moe-cache-mib 4608` |
