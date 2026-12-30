@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
@@ -48,7 +51,7 @@ jobs:
           fi
 
       - name: Lint (ruff)
-        run: ruff check src tests benchmarks
+        run: ruff check src tests benchmarks examples
 
       - name: Unit tests
         env:
@@ -62,6 +65,7 @@ jobs:
               tests.test_topology \
               tests.test_qwen3_draft \
               tests.test_shortlist_16k \
+              tests.test_moe_crf_replay \
               tests.test_benchmark.TestBenchmark.test_format_table \
               tests.test_specopd.TestSpecOpdL3Engine.test_proposal_tree_mask_topology \
               tests.test_specopd.TestSpecOpdL3Engine.test_e2e_tv_loss_and_acceptance_length \

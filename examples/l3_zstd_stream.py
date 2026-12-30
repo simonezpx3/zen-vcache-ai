@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Production In-L3 Zstandard Dictionary Compression Wrapper via ctypes (libzstd.so.1)
 Compresses and decompresses short JSONL agent transcripts and ephemeral /dev/shm

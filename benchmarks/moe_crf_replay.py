@@ -5,6 +5,7 @@ Ref: beads-moe-crf-replay-sweep-topdy (llama.cpp-b13729-eval/src/llama-moe-cache
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import pathlib
@@ -14,10 +15,17 @@ from typing import Any
 
 import numpy as np
 
+_MAX_TRACE_BYTES = 256 * 1024 * 1024
+
 
 def parse_mct1(path: pathlib.Path) -> tuple[dict[str, Any], list[tuple[int, int, np.ndarray]]]:
     """Parse little-endian MCT1 trace written by llama-moe-cache.cpp."""
-    data = path.read_bytes()
+    with path.open("rb") as fh:
+        data = fh.read(_MAX_TRACE_BYTES + 1)
+    size = len(data)
+    if size < 16 or size > _MAX_TRACE_BYTES:
+        raise ValueError(f"Trace size out of bounds: {size} bytes (allowed 16..{_MAX_TRACE_BYTES})")
+    trace_sha256 = hashlib.sha256(data).hexdigest()
     off = 0
     magic = data[off:off + 4]
     off += 4
@@ -28,8 +36,12 @@ def parse_mct1(path: pathlib.Path) -> tuple[dict[str, Any], list[tuple[int, int,
     off += 12
     groups: list[dict[str, Any]] = []
     for _ in range(n_group):
+        if off + 12 > len(data):
+            raise ValueError("Truncated MCT1 group header")
         device_id, n_expert, n_layers = struct.unpack_from("<III", data, off)
         off += 12
+        if off + 4 * n_layers + 44 > len(data):
+            raise ValueError("Truncated MCT1 group layers/metadata")
         layers = list(struct.unpack_from(f"<{n_layers}I", data, off))
         off += 4 * n_layers
         split, split_sum = struct.unpack_from("<dd", data, off)
@@ -38,6 +50,8 @@ def parse_mct1(path: pathlib.Path) -> tuple[dict[str, Any], list[tuple[int, int,
         off += 24
         (n_tensors,) = struct.unpack_from("<I", data, off)
         off += 4
+        if off + 8 * n_tensors > len(data):
+            raise ValueError("Truncated MCT1 group tensor table")
         tensor_bytes = list(struct.unpack_from(f"<{n_tensors}Q", data, off))
         off += 8 * n_tensors
         groups.append({
@@ -54,12 +68,16 @@ def parse_mct1(path: pathlib.Path) -> tuple[dict[str, Any], list[tuple[int, int,
 
     records: list[tuple[int, int, np.ndarray]] = []
     total_len = len(data)
-    while off + 12 <= total_len:
+    while off < total_len:
+        if off + 12 > total_len:
+            raise ValueError(f"Truncated MCT1 record header at byte offset {off} of {total_len}")
         il, n_used, n_ids = struct.unpack_from("<iii", data, off)
         off += 12
+        if il < 0 or n_used < 0 or n_ids < 0:
+            raise ValueError(f"Invalid negative MCT1 record field: il={il}, n_used={n_used}, n_ids={n_ids}")
         end = off + 4 * n_ids
         if end > total_len:
-            break
+            raise ValueError(f"Truncated MCT1 record payload: need {end}, have {total_len}")
         ids = np.frombuffer(data, dtype="<i4", count=n_ids, offset=off).copy()
         off = end
         records.append((il, n_used, ids))
@@ -70,17 +88,24 @@ def parse_mct1(path: pathlib.Path) -> tuple[dict[str, Any], list[tuple[int, int,
         "n_group": n_group,
         "groups": groups,
         "n_records": len(records),
+        "trace_sha256": trace_sha256,
     }
     return header, records
 
 
 def _estimate_slots_per_layer(header: dict[str, Any], cache_mib: int) -> dict[int, int]:
     """Estimate cached expert slots per layer from MCT1 byte sizes and --moe-cache-mib budget."""
+    if cache_mib <= 0:
+        raise ValueError(f"cache_mib must be > 0, got {cache_mib}")
+    if header.get("n_layer", 0) <= 0:
+        raise ValueError(f"header['n_layer'] must be > 0, got {header.get('n_layer')}")
     budget_bytes = cache_mib * 1024 * 1024
     per_layer_bytes = sum(
         len(g["layers"]) * max(1, g["expert_bytes"]) for g in header["groups"]
     )
-    avg_expert_bytes = per_layer_bytes / max(1, header["n_layer"])
+    if per_layer_bytes <= 0:
+        raise ValueError("No layer expert byte sizes in MCT1 header")
+    avg_expert_bytes = per_layer_bytes / header["n_layer"]
     total_slots = max(header["n_layer"], int(budget_bytes // avg_expert_bytes))
     base_slots = total_slots // max(1, header["n_layer"])
     out: dict[int, int] = {}
@@ -95,10 +120,12 @@ class _ClassLRULayer:
     """Faithful ClassLRU + CRF cache matching llama-moe-cache.cpp (n_class=8)."""
 
     def __init__(self, cap: int, half_life: float, n_class: int = 8) -> None:
+        if not math.isfinite(half_life) or half_life <= 0.0:
+            raise ValueError(f"half_life must be finite and > 0, got {half_life!r}")
         self.cap = max(1, cap)
         self.half_life = half_life
         self.n_class = n_class
-        self.inv_hl = 1.0 / max(1.0, half_life)
+        self.inv_hl = 1.0 / half_life
         self.crf: dict[int, float] = {}
         self.last_use: dict[int, int] = {}
         self.classes: list[OrderedDict[int, None]] = [OrderedDict() for _ in range(n_class)]
@@ -122,10 +149,12 @@ class _ClassLRULayer:
         miss_list: list[tuple[float, int]] = []
 
         # Deduplicate within token-layer batch
+        seen_batch: set[int] = set()
         for raw in ids:
             eid = int(raw)
-            if eid < 0:
+            if eid < 0 or eid in seen_batch:
                 continue
+            seen_batch.add(eid)
             new_crf = self._decayed(eid) + 1.0
             self.crf[eid] = new_crf
             self.last_use[eid] = self.clock
@@ -156,10 +185,17 @@ class _ClassLRULayer:
             else:
                 victim = None
                 victim_c = 0
+                best_score = -1.0
                 for c in range(self.n_class):
-                    if self.classes[c]:
-                        victim, _ = next(iter(self.classes[c].items()))
-                        victim_c = c
+                    scale = 2.0 ** (-c)
+                    for cand in self.classes[c]:
+                        if cand in seen_batch:
+                            continue
+                        score = (self.clock - self.last_use.get(cand, 0)) * scale
+                        if score > best_score:
+                            best_score = score
+                            victim = cand
+                            victim_c = c
                         break
                 if victim is not None:
                     self.classes[victim_c].pop(victim, None)
@@ -208,7 +244,17 @@ def simulate_card_mode(
     pool = _ClassLRULayer(total_cap, half_life=half_life)
     hits = misses = swaps = 0
     for il, _n_used, ids in records:
-        keys = np.array([(il << 16) | int(x) for x in ids if int(x) >= 0], dtype=np.int64)
+        if il < 0:
+            raise ValueError(f"Negative layer index in card mode: {il}")
+        packed: list[int] = []
+        for x in ids:
+            ix = int(x)
+            if ix < 0:
+                continue
+            if ix >= 65536:
+                raise ValueError(f"Expert index {ix} exceeds 16-bit card-mode packing limit")
+            packed.append((il << 16) | ix)
+        keys = np.array(packed, dtype=np.int64)
         h, m, s = pool.step(keys, max_swaps=max_swaps)
         hits += h
         misses += m
@@ -272,8 +318,8 @@ def main() -> None:
     best_hl_row = max(hl_candidates, key=lambda c: c["hit_rate"])
 
     report = {
-        "ticket": "beads-moe-crf-replay-sweep-topdy",
-        "trace_file": str(args.trace),
+        "trace_name": args.trace.name,
+        "trace_sha256": header["trace_sha256"],
         "cache_mib": args.cache_mib,
         "header": header,
         "avg_slots_per_layer": round(total_cap / max(1, len(slots)), 2),
@@ -288,7 +334,10 @@ def main() -> None:
         "candidates": candidates,
     }
     if args.live_stats:
-        report["live_rtx3070"] = json.loads(args.live_stats)
+        parsed_stats = json.loads(args.live_stats)
+        if not isinstance(parsed_stats, dict):
+            raise ValueError("--live-stats must decode to a JSON object")
+        report["live_rtx3070"] = parsed_stats
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Production L3 Lockless Ring-Buffer IPC Bus (/dev/shm/vcache_l3_ipc)
 Provides nanosecond inter-process messaging inside the 96 MB 3D V-Cache
@@ -39,7 +38,7 @@ if LIB_PATH.exists():
         ]
         lib.l3_ipc_read_latest.restype = ctypes.c_int
         _c_ipc = lib
-    except Exception:
+    except (OSError, AttributeError):
         _c_ipc = None
 
 
