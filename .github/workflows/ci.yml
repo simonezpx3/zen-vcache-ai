@@ -66,6 +66,7 @@ jobs:
               tests.test_qwen3_draft \
               tests.test_shortlist_16k \
               tests.test_moe_crf_replay \
+              tests.test_cast_coloc_sim \
               tests.test_benchmark.TestBenchmark.test_format_table \
               tests.test_specopd.TestSpecOpdL3Engine.test_proposal_tree_mask_topology \
               tests.test_specopd.TestSpecOpdL3Engine.test_e2e_tv_loss_and_acceptance_length \
