@@ -78,8 +78,8 @@ PYTHONPATH=src python3 -m vcache.topology
 git -C /path/to/llama.cpp apply "$(pwd)/patches/v1.0.0/ggml-moe-nta.patch"
 git -C /path/to/llama.cpp apply "$(pwd)/patches/v1.0.0/ggml-mmap-thp.patch"
 
-# 4. Run hybrid MoE or 10M RAG pinned to 6 cores (2-7) with jemalloc + THP (A/B test GGML_MOE_NTA=0 vs 1 per model)
-GGML_MOE_NTA=0 GGML_MOE_THREADS=0 ./bin/vcache-run --profile rag -- llama-server -m model.gguf -ngl 99 -cmoe --moe-cache-mib 4096 --moe-cache-cpu-share 0.8 -t 6
+# 4. Run hybrid MoE or 10M RAG pinned to 6 cores (2-7) with jemalloc + THP (zen-b13729 default: 1/5; A/B 0/0 vs 1/5 on older b13068)
+GGML_MOE_NTA=1 GGML_MOE_THREADS=5 ./bin/vcache-run --profile rag -- llama-server -m model.gguf -ngl 99 -cmoe --moe-cache-mib 4096 --moe-cache-cpu-share 0.8 -t 6
 ./bin/vcache-run --profile rag -- python3 benchmarks/bench_l3_rabitq_10m.py --full-10m --json-out results/l3_rabitq_10m.json
 
 # 5. Reproduce the full C/Python benchmark suite (with pre-flight, Zen 4 PMU, and E2E)

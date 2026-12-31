@@ -148,7 +148,7 @@
       <pre><code>git clone https://github.com/simonezpx3/zen-vcache-ai.git
 cd zen-vcache-ai
 make -C kernels
-GGML_MOE_NTA=1 ./bin/vcache-run --profile rag -- llama-server -m model.gguf -ngl 99 -cmoe --moe-cache-mib 4096 --moe-cache-cpu-share 0.8 -t 6
+GGML_MOE_NTA=1 GGML_MOE_THREADS=5 ./bin/vcache-run --profile rag -- llama-server -m model.gguf -ngl 99 -cmoe --moe-cache-mib 4096 --moe-cache-cpu-share 0.8 -t 6
 ./bin/vcache-run --profile rag -- python3 benchmarks/bench_l3_rabitq_10m.py --full-10m --json-out results/l3_rabitq_10m.json</code></pre>
     </section>
 
