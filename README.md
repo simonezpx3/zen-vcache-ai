@@ -139,6 +139,12 @@ Both `patches/v1.0.0/ggml-moe-nta.patch` and `patches/v1.0.0/ggml-mmap-thp.patch
 | **`thinkingcap`** (`24k`, `MXFP4_MOE`, `3072 MiB`, `0/0`) | `38.89 t/s` | **`41.59 t/s`** *(+6.9%)* | `232.95` -> `293.72 t/s` *(+26.1%)* | `7017 MiB` |
 | **`inkling2-mini`** (`48k`, `UD-Q4_K_M+mmproj+LoRA`, `2560 MiB`, `1/5`) | `19.53 t/s` | **`20.04 t/s`** *(+2.6%)* | `42.02` -> `40.41 t/s` | `6223 MiB` *(-606 MiB)* |
 
+**2026-12-31 Production Follow-Up (`zen-b13729` `thinkingcap` CPU Miss-Share + `llamAmpere v0.9.6.5` `ngram-map-k4v`):**
+
+- **`thinkingcap` (`zen-b13729`, `NTA=1/T=5` + `--moe-cache-cpu-share 0.8`):** `63.0 t/s` short (`+37.9%` vs `0/0`), `61.4 t/s` long (`+22.7%`), `929.9 t/s` long `pp` (`+10.3%`), `1221 MiB` free VRAM (`15/15` full-matrix pass, `62.8 t/s` avg, `575 ms` avg TTFT).
+- **9B `llamAmpere v0.9.6.5` (`--spec-type ngram-map-k4v,ngram-mod`, `sm_86`, CUDA 13.5):** live refactor jumped to **`128.5 t/s`** (`qwen3.5-uncensored`, `15/15`), **`129.3 t/s`** (`heretic-v4`, `13/15`), and **`134.6 t/s`** (`ornith-1.5-9b`, `15/15`, warm refactor up to `231.5 t/s`). `inkling2-amp` (`v0.9.6.5`) reached `45.3 t/s` (`6203 MiB`, `-447 MiB` VRAM, `14/15`).
+- **Full 10-slot SSE `stream=True` matrix (`180 W` thermal test cap, `0` Xid):** max category TTFT `1522.2 ms` across all 10 slots; `qwen3.5-uncensored` `15/15` (`73.6 t/s`, `86 ms`), `ornith-1.5-9b` `15/15` (`70.4 t/s`, `86 ms`), `thinkingcap` `15/15` (`62.8 t/s`, `575 ms`), `qwen4-heretic` `14/15` (`61.6 t/s`, `386 ms`), `swift-qwen4-{std,cyber,heretic}` `14/15` (`49.7–51.8 t/s`, `398–417 ms`), `qwen4b` `13/15` (`109.1 t/s`, `36 ms`). *(Earlier `DFlash2` draft tests on 8 GB `-cmoe` were `-44%` to `-59.5%` slower due to `5.8–15%` acceptance and were dropped.)*
+
 **VRAM Hot-Expert Cache (`--moe-cache-mib`) on 8 GB RTX 3070 (`6C 2-7`):**
 
 | Model | `-ot` (All Experts CPU) | `--moe-cache-mib 2048` | `--moe-cache-mib 3072` | `--moe-cache-mib 4096` | `--moe-cache-mib 4608` |
