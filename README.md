@@ -49,7 +49,7 @@ Measured on **AMD Ryzen 7 7800X3D (96 MiB L3, `SMT=Off`, `THP=always` baseline /
 
 ### Why These Numbers Matter
 
-- **Why `89.5 tok/s` on a 35B MoE (`8 GB` VRAM) is unusual:** A `35B Q4` model is ~`20 GB`, so over `12 GB` spills into system RAM. Dual-channel DDR5-6000 typically yields ~`65–75 GB/s` under load, and naive `llama.cpp` CPU+GPU spillover usually sits around `30–50 tok/s` with desktop stutter. Keeping attention, KV cache, and hot experts in `8 GB` VRAM (`--moe-cache-mib 4096`) while computing 80% of cold cache misses directly on the 3D V-Cache CPU (`--moe-cache-cpu-share 0.8` + `vcache-run -c 2-7` + `GGML_MOE_NTA=1`) avoids PCIe DMA stalls and L3 thrashing.
+- **Why `89.5 tok/s` on a 35B MoE (`8 GB` VRAM) is unusual:** A `35B Q4` model is ~`20 GB`, so over `12 GB` spills into system RAM. Dual-channel DDR5-6000 typically yields ~`65–75 GB/s` under load, and naive `llama.cpp` CPU+GPU spillover usually sits around `30–50 tok/s` with desktop stutter. Keeping attention, KV cache, and hot experts in `8 GB` VRAM (`--moe-cache-mib 4096`) while computing 80% of cold cache misses directly on the 3D V-Cache CPU (`--moe-cache-cpu-share 0.8` + `vcache-run -c 2-7` + `GGML_MOE_NTA=1` / `GGML_MOE_THREADS=5`) avoids PCIe DMA stalls and L3 thrashing.
 - **Why `162.8 µs` (`6,144 QPS`, `366 GB/s`) for 1M-vector RAG is 10–50× faster than RAM search:** Standard RAM-bound vector search (FAISS/HNSW over DDR5) takes **1–10 ms**. Packing 1M binary vectors into `61 MiB` fits the entire index inside the `96 MiB` 3D V-Cache, where 8-thread AVX-512 `VPOPCNTDQ` computes Hamming distances at `366 GB/s` L3 bandwidth with **0% GPU usage**—ideal as an instant stage-1 retriever before reranking.
 
 ### When 3D V-Cache Helps vs. When It Does Not
