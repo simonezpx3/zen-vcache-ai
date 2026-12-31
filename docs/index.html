@@ -111,7 +111,7 @@
           </tr>
           <tr>
             <td><strong>35B Lazy MoE (Qwen4-35B-A3B IQ4_XS)</strong></td>
-            <td><code>vcache-run -c 2-7</code> + <code>GGML_MOE_NTA=1</code> + lazy NVMe <code>mmap</code> (<code>b13068</code>)</td>
+            <td><code>vcache-run -c 2-7</code> + <code>GGML_MOE_NTA=1 GGML_MOE_THREADS=0</code> + lazy NVMe <code>mmap</code> (historical <code>b13068</code>)</td>
             <td class="metric">48.02 tok/s tg64 (+19.0%), 2.85 GiB VRAM / 3.69 GiB RSS</td>
           </tr>
           <tr>

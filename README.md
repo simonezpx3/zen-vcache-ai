@@ -16,7 +16,7 @@ If you run local LLMs on an **8 GB VRAM GPU** paired with an **AMD Ryzen X3D CPU
 > **Do not throw all 8 cores at DDR5-spilling MoE experts.** On a single-CCD 7800X3D, dual-channel DDR5-6000 saturates before 8 cores. Pinning inference to **6 cores (`2-7`)** via `vcache-run` leaves cores `0-1` for your desktop/OS and beats 8-core runs in both throughput (`+6.2%` to `+9.3%` over 4C) and tail jitter.
 
 > [!TIP]
-> **Core pinning alone does not partition the 96 MiB L3.** Consumer Ryzen CPUs have no hardware PQoS/CAT cache partitioning, so in a 4+4 split (`contention_benchmark.py`), background streaming writes on cores `4-7` still evict L3 lines used by cores `0-3`. Non-temporal hints (`_MM_HINT_NTA` / `_mm_stream_si64`, `GGML_MOE_NTA=1`) prevent L3 pollution under contention (e.g., `+22.2%` on `Qwen3.8-35B-A3B` prompt processing), but on `b13068-zen v2 (86da440)` you should A/B test `0/0` vs `1/5` per model (`qwen4-heretic`, `moe36-mtp`, and `inkling2-mini` run faster with `0/0`).
+> **Core pinning alone does not partition the 96 MiB L3.** Consumer Ryzen CPUs have no hardware PQoS/CAT cache partitioning, so in a 4+4 split (`contention_benchmark.py`), background streaming writes on cores `4-7` still evict L3 lines used by cores `0-3`. Non-temporal hints (`_MM_HINT_NTA` / `_mm_stream_si64`, `GGML_MOE_NTA=1`) prevent L3 pollution under contention (e.g., `+22.2%` on `Qwen3.8-35B-A3B` prompt processing), but on older historical `b13068-zen v2 (86da440)` runs you should A/B test `0/0` vs `1/5` per model (`qwen4-heretic`, archived `moe36-mtp`, and archived `inkling2-mini` ran faster with `0/0`).
 
 ## Architecture & Memory Split
 
@@ -102,7 +102,7 @@ Measured via `llama-bench -ngl 99 -ot "\.ffn_.*_exps\.=CPU" -p 128 -n 64 -r 3` u
 - `pp128`: `226.33` → **`257.10 tok/s`** (**`+13.6%`**) | `tg64`: `40.34` → **`48.02 tok/s`** (**`+19.0%`**)
 - Memory footprint with `--load-mode auto` (`lazy_ranges` excluded from `MADV_HUGEPAGE`): **`2.85 GiB` VRAM**, **`3.69 GiB` RSS** (zero swap thrashing on 30 GiB RAM).
 
-**`b13068-zen v2 (86da440)` Per-Model A/B (`GGML_MOE_NTA`/`GGML_MOE_THREADS` `1/5` vs `0/0`, no `ngram-mod`, median of 3 runs, `linux-omarchy 7.3.8-1`):**
+**Historical `b13068-zen v2 (86da440)` Per-Model A/B (archived baseline; `GGML_MOE_NTA`/`GGML_MOE_THREADS` `1/5` vs `0/0`, no `ngram-mod`, median of 3 runs, `linux-omarchy 7.3.8-1`):**
 
 | Model | Class | `1/5` decode | `0/0` decode | Delta (`0/0` vs `1/5`) | `FilePmdMapped` | Best |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -115,7 +115,7 @@ Measured via `llama-bench -ngl 99 -ot "\.ffn_.*_exps\.=CPU" -p 128 -n 64 -r 3` u
 | `qwen3.5-uncensored` | Dense | **`41.53 t/s`** | `41.30 t/s` | `-0.55%` | `0 kB` | `1/5` |
 | `heretic-v4` | Dense | `70.49 t/s` | `70.49 t/s` | `0.00%` | `0 kB` | `tie` |
 | `qwen4b` | Dense | **`118.76 t/s`** | `118.75 t/s` | `-0.01%` | `0 kB` | `1/5` |
-| `dr-tulu4b` | Dense | **`112.42 t/s`** | `112.39 t/s` | `-0.03%` | `0 kB` | `1/5` |
+| `dr-tulu4b` *(retired)* | Dense | **`112.42 t/s`** | `112.39 t/s` | `-0.03%` | `0 kB` | `1/5` |
 
 > **THP nuance (`AnonHugePages` vs `FilePmdMapped`):** On `btrfs` without `CONFIG_READ_ONLY_THP_FOR_FS=y`, file-backed GGUF `mmap` weights report `FilePmdMapped: 0 kB` regardless of `MADV_HUGEPAGE` (it acts as a harmless no-op hint). Transparent HugePages still back **anonymous** allocations (`AnonHugePages`: ~500–630 MiB for heap/compute buffers and `l3_vector_kernel` indexes).
 
