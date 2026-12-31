@@ -117,7 +117,7 @@
           <tr>
             <td><strong>MoE Fleet (<code>zen-b13729</code> + <code>--moe-cache-mib</code>)</strong></td>
             <td><code>b13729</code> (<code>a730967</code>) + <code>patches/v1.0.0/*</code> + <code>-cmoe</code> + <code>GGML_MOE_NTA=1/T=5</code></td>
-            <td class="metric">qwen4-heretic: 66.1 tok/s (+38.1% vs b13068, 25k: 1146.8/57.1); moe35: 87.1 tok/s; moe36-mtp: 89.3 tok/s (+55.8%); thinkingcap: 41.6 tok/s (+6.9%); inkling2-mini: 20.0 tok/s (+2.6%)</td>
+            <td class="metric">qwen4-heretic: 66.1 tok/s (+38.1% vs b13068, 25k: 1146.8/57.1); thinkingcap: 63.0/61.4 tok/s (NTA=1/T=5 + cpu-share 0.8, 929.9 pp; 41.6 on 2026-12-27 0/0); archived 2026-12-31: moe35 87.1, moe36-mtp 89.3, inkling2-mini 20.0 tok/s</td>
           </tr>
           <tr>
             <td><strong>26B MoE (Gemma 4 26B.A4B)</strong></td>
@@ -126,8 +126,8 @@
           </tr>
           <tr>
             <td><strong>Code Editing (Qwen3.5-9B)</strong></td>
-            <td><code>--spec-type ngram-map-k4v,ngram-mod</code> (0 MiB extra VRAM)</td>
-            <td class="metric">80.9–701.9 tok/s (1.19x–10.80x)</td>
+            <td><code>--spec-type ngram-map-k4v,ngram-mod</code> (0 MiB extra VRAM, <code>llamAmpere v0.9.6.5</code>)</td>
+            <td class="metric">128.5–134.6 tok/s live refactor (up to 231.5 warm; 80.9–701.9 earlier baseline)</td>
           </tr>
           <tr>
             <td><strong>Local Vector RAG (1M vectors)</strong></td>
