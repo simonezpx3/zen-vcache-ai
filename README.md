@@ -3,7 +3,7 @@
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![CPU: AMD Ryzen 7 7800X3D](https://img.shields.io/badge/CPU-Ryzen%207%207800X3D%20(96MB%20L3)-orange.svg)](#architecture--memory-split)
 [![GPU: RTX 3070 8GB](https://img.shields.io/badge/GPU-RTX%203070%208GB-green.svg)](#real-world-results)
-[![llama.cpp: b13068+](https://img.shields.io/badge/llama.cpp-b13068%2B-informational.svg)](#quickstart)
+[![llama.cpp: b13068 / b13729](https://img.shields.io/badge/llama.cpp-b13068%20%2F%20b13729-informational.svg)](#quickstart)
 [![35B MoE: 89.5 tok/s](https://img.shields.io/badge/35B%20MoE-89.5%20tok%2Fs-38bdf8.svg)](#real-world-results)
 [![Qwen4 Lazy NVMe: 48.0 tok/s](https://img.shields.io/badge/Qwen4%20Lazy%20NVMe-48.0%20tok%2Fs-f59e0b.svg)](#real-world-results)
 [![1M / 10M RAG: 163 / 296 µs](https://img.shields.io/badge/1M%20%2F%2010M%20RAG-163%20%2F%20296%20%C2%B5s-a78bfa.svg)](#real-world-results)
@@ -40,7 +40,7 @@ Measured on **AMD Ryzen 7 7800X3D (96 MiB L3, `SMT=Off`, `THP=always` baseline /
 | Workload | Setup | Result | What It Means in Practice |
 | :--- | :--- | :--- | :--- |
 | **35B MoE (`Qwen3.8-35B-A3B`)** | `vcache-run -c 2-7` + `--moe-cache-mib 4096` + `--moe-cache-cpu-share 0.8` | **`89.5 tok/s`** (`+17.3%` vs `share=0.0`, `679.5 tok/s` `pp713`) | Smooth 35B MoE on 8 GB VRAM while desktop stays responsive |
-| **35B Lazy MoE (`Qwen4-35B-A3B` `IQ4_XS`)** | `vcache-run -c 2-7` + `GGML_MOE_NTA=1` + lazy NVMe `mmap` (`b13068`) | **`48.02 tok/s`** `tg64` (**`+19.0%`**), **`257.10 tok/s`** `pp128` (**`+13.6%`**) | `31.27 GiB` model runs in `2.85 GB` VRAM + `3.69 GiB` RSS (vs `51.1 tok/s` at `6.77 GB` VRAM with `-ncmoe 30`) |
+| **35B MoE (`Qwen4-35B-A3B` `IQ4_XS`)** | `zen-b13729` `-cmoe --moe-cache-mib 4096` (`NTA=1/T=5`) vs `b13068` lazy NVMe | **`66.12 tok/s`** (**`+38.1%`** vs `b13068` `-ncmoe 30`) · `48.02 tok/s` lazy NVMe | `31.27 GiB` model runs in `7.20 GiB` VRAM (`zen-b13729`) or `2.85 GiB` VRAM + `3.69 GiB` RSS (lazy NVMe) |
 | **26B MoE (`Gemma 4 26B.A4B`)** | `6C (2-7)` + `--moe-cache-mib 3072` + `q8_0 KV` | **`40.5 tok/s`**, **50% less KV VRAM** | Fits `c=8192` context with ~0% speed penalty vs FP16 KV |
 | **Code Editing (`Qwen3.5-9B`)** | `--spec-type ngram-map-k4v,ngram-mod` (`0 MiB` extra VRAM) | **`80.9 tok/s`** (`1.19x` refactor) up to **`701.9 tok/s`** (`10.80x` warm) | Faster code generation and refactoring for free |
 | **Local Vector RAG (1M vectors)** | `vcache-vector-bench` (`libl3_vector.so`, 8T AVX-512 `VPOPCNTDQ`, `61 MiB` in L3) | **`162.8 µs`** (**`6,144 QPS`**, `366 GB/s`) | Sub-millisecond retrieval with zero GPU usage; PQ64 FastScan (`VPERMB+VPDPBUSD`, `l3_pq64_fastscan_1m_run.txt`) reaches **`173.99 µs`** / **`367.84 GB/s`** (`8T`; `157.23 µs` / `407.04 GB/s` at `4T`) |
@@ -128,7 +128,16 @@ Both `patches/v1.0.0/ggml-moe-nta.patch` and `patches/v1.0.0/ggml-mmap-thp.patch
 | **`qwen4-heretic`** (`IQ4_XS`, `4096 MiB`) | `47.87 t/s` *(ncmoe 30)* | `63.60 t/s` | **`66.12 t/s`** *(+38.1% vs b13068, +4.0% vs clean)* | **`1146.77` / `57.14 t/s`** *(+1.8% / +2.2%)* | `7375 MiB` |
 | **`qwen4-ud`** (`UD-Q4_K_M`, `3584 MiB`) | `28.33 t/s` *(ncmoe 34)* | `33.62 t/s` | **`34.99 t/s`** *(+23.5% vs b13068, +4.1% vs clean)* | **`830.20` / `33.60 t/s`** *(+5.9% / +1.1%)* | `7343 MiB` |
 
-*(Unpatched `b13729` `qwen4-heretic` `-cmoe --moe-cache-mib 4096` reached `67.20 t/s` on a separate 262-token sweep vs `47.87 t/s` baseline, `+40.4%`. `--moe-cache-fit` aborts when `-ot per_layer_token_embd=CPU` or `-ngl 99` is set; `--moe-cache-cpu-share 0.2` was slower than `0.0` on both models.)*
+*(Unpatched `b13729` `qwen4-heretic` `-cmoe --moe-cache-mib 4096` reached `67.20 t/s` on a separate 262-token sweep vs `47.87 t/s` baseline, `+40.4%`. `--moe-cache-fit` aborts when `-ot per_layer_token_embd=CPU` or `-ngl 99` is set; `--moe-cache-cpu-share 0.2` was slower than `0.0` on both models. Historical note: `qwen4-ud` and `dr-tulu4b` above remain as measured archive benchmarks and are retired from our active local stack as of `2026-12-31`.)*
+
+**Additional MoE-4 `zen-b13729` vs `b13068-zen` A/B (pure decode, no `ngram-mod`/`draft-mtp`, `n_predict=160`, `2` runs, `vcache-run -c 2-7 -t 6`, `2026-12-27`):**
+
+| Model | `b13068-zen` | **`zen-b13729` (`-cmoe`)** | Prompt `pp` (`b13068` -> `zen-b13729`) | Peak VRAM |
+| :--- | :---: | :---: | :---: | :---: |
+| **`moe35`** (`24k`, `Q3_K_M`, `4608 MiB`) | `OOM (7511+1145 MiB)` | **`87.11 t/s`** *(+35.4% vs v2 `64.32`)* | `—` -> `372.85 t/s` | `6691 MiB` |
+| **`moe36-mtp`** (`24k`, `Q3_K_M`, `4096 MiB`, `1/5`) | `57.30 t/s` | **`89.25 t/s`** *(+55.8%)* | `260.63` -> `373.96 t/s` *(+43.5%)* | `6227 MiB` |
+| **`thinkingcap`** (`24k`, `MXFP4_MOE`, `3072 MiB`, `0/0`) | `38.89 t/s` | **`41.59 t/s`** *(+6.9%)* | `232.95` -> `293.72 t/s` *(+26.1%)* | `7017 MiB` |
+| **`inkling2-mini`** (`48k`, `UD-Q4_K_M+mmproj+LoRA`, `2560 MiB`, `1/5`) | `19.53 t/s` | **`20.04 t/s`** *(+2.6%)* | `42.02` -> `40.41 t/s` | `6223 MiB` *(-606 MiB)* |
 
 **VRAM Hot-Expert Cache (`--moe-cache-mib`) on 8 GB RTX 3070 (`6C 2-7`):**
 
@@ -210,7 +219,8 @@ zen-vcache-ai/
 ├── bin/               # vcache-run, vcache-spec-bench, vcache-distill-specopd, vcache-train-specopd
 ├── src/vcache/        # topology, AVX-512 vector ctypes, SpecOPD & Qwen3 draft loader, GGUF exporter
 ├── kernels/           # OpenMP AVX-512 VPOPCNTDQ/VPDPBUSD/INT8 & Zen 4 PMU C kernels
-├── benchmarks/        # Standalone C/Python L3, 10M RaBitQ+VNNI & DDR5 microbenchmarks
+├── benchmarks/        # Standalone C/Python L3, 10M RaBitQ+VNNI, MCT1 CRF/Cast sims & DDR5 microbenchmarks
+├── docs/              # GitHub Pages landing page, robots.txt & sitemap.xml
 ├── patches/           # ggml-moe-nta.patch (_MM_HINT_NTA), ggml-mmap-thp.patch (MADV_HUGEPAGE)
 ├── examples/          # Lockless /dev/shm IPC & Zstd L2/L3 stream examples
 ├── results/           # Saved raw outputs & Zen 4 PMU stats
